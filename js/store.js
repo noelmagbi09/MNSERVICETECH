@@ -1,0 +1,447 @@
+/**
+ * MN SERVICE TECH - Store & Gestion d'état
+ * Persistance Locale (LocalStorage), Panier, Commandes, Tickets et Admin
+ */
+
+const Store = {
+  // Clés LocalStorage
+  KEYS: {
+    PRODUCTS: "mn_products_v1",
+    CART: "mn_cart_v1",
+    ORDERS: "mn_orders_v1",
+    TICKETS: "mn_tickets_v1",
+    QUOTES: "mn_quotes_v1",
+    ADMIN_AUTH: "mn_admin_auth_v1"
+  },
+
+  // Initialisation des données au premier lancement
+  init() {
+    if (!localStorage.getItem(this.KEYS.PRODUCTS)) {
+      localStorage.setItem(this.KEYS.PRODUCTS, JSON.stringify(INITIAL_PRODUCTS));
+    }
+    if (!localStorage.getItem(this.KEYS.CART)) {
+      localStorage.setItem(this.KEYS.CART, JSON.stringify([]));
+    }
+    if (!localStorage.getItem(this.KEYS.ORDERS)) {
+      // Exemples de commandes initiales pour la démonstration du Back-Office
+      const sampleOrders = [
+        {
+          id: "MN-2026-1001",
+          date: new Date(Date.now() - 86400000 * 2).toISOString(),
+          customer: {
+            fullName: "Kouamé Jean-Yves",
+            phone: "+225 07 08 12 34 56",
+            city: "Abidjan (Cocody, Plateau, Marcory, Treichville)",
+            address: "Cocody Angré 8è Tranche, près de la pharmacie"
+          },
+          items: [
+            {
+              id: "prod-001",
+              name: "HP EliteBook 840 G5 - Core i5 8è Gén",
+              price: 175000,
+              quantity: 1,
+              image: "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80"
+            }
+          ],
+          subtotal: 175000,
+          shippingFee: 1500,
+          total: 176500,
+          paymentMethod: "WAVE",
+          paymentStatus: "PAID",
+          orderStatus: "PROCESSING",
+          notes: "Appeler avant la livraison"
+        },
+        {
+          id: "MN-2026-1002",
+          date: new Date(Date.now() - 86400000).toISOString(),
+          customer: {
+            fullName: "Dr. Bamba Moussa",
+            phone: "+225 05 55 44 33 22",
+            city: "Yamoussoukro (Centre, 220 Logements, Assabou, etc.)",
+            address: "Quartier Habitat face INP-HB Sud"
+          },
+          items: [
+            {
+              id: "prod-005",
+              name: "Imprimante Epson EcoTank L3250 Wi-Fi 3-en-1",
+              price: 135000,
+              quantity: 1,
+              image: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=600&auto=format&fit=crop&q=80"
+            },
+            {
+              id: "prod-007",
+              name: "Licence Microsoft Office 2021 Professionnel Plus",
+              price: 25000,
+              quantity: 2,
+              image: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80"
+            }
+          ],
+          subtotal: 185000,
+          shippingFee: 1000,
+          total: 186000,
+          paymentMethod: "CASH_ON_DELIVERY",
+          paymentStatus: "PENDING",
+          orderStatus: "SHIPPED",
+          notes: "Livraison prévue ce matin"
+        }
+      ];
+      localStorage.setItem(this.KEYS.ORDERS, JSON.stringify(sampleOrders));
+    }
+
+    if (!localStorage.getItem(this.KEYS.TICKETS)) {
+      const sampleTickets = [
+        {
+          id: "TKT-2026-081",
+          date: new Date(Date.now() - 86400000 * 3).toISOString(),
+          type: "REPAIR",
+          clientName: "Soro Mamadou",
+          phone: "+225 01 02 03 04 05",
+          email: "soro.m@gmail.com",
+          device: "PC Portable Dell Inspiron 15",
+          location: "Yamoussoukro",
+          issue: "L'écran reste noir à l'allumage avec 3 bips sonores. Besoin d'un diagnostic urgent.",
+          status: "IN_PROGRESS"
+        },
+        {
+          id: "TKT-2026-082",
+          date: new Date(Date.now() - 86400000).toISOString(),
+          type: "INSTALLATION",
+          clientName: "Lycée Moderne Yamoussoukro",
+          phone: "+225 07 48 99 22 11",
+          email: "proviseur.lmy@edu.ci",
+          device: "Salle informatique (20 postes + 2 imprimantes réseau)",
+          location: "Yamoussoukro",
+          issue: "Configuration du réseau local, partage des imprimantes et installation d'antivirus.",
+          status: "CONTACTED"
+        }
+      ];
+      localStorage.setItem(this.KEYS.TICKETS, JSON.stringify(sampleTickets));
+    }
+
+    if (!localStorage.getItem(this.KEYS.QUOTES)) {
+      localStorage.setItem(this.KEYS.QUOTES, JSON.stringify([]));
+    }
+  },
+
+  // Formatage des prix en FCFA
+  formatFCFA(amount) {
+    if (typeof amount !== "number") amount = Number(amount) || 0;
+    return new Intl.NumberFormat("fr-FR").format(Math.round(amount)) + " FCFA";
+  },
+
+  // Formatage date lisible
+  formatDate(dateStr) {
+    if (!dateStr) return "-";
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  },
+
+  // === PRODUITS ===
+  getProducts() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.PRODUCTS)) || INITIAL_PRODUCTS;
+    } catch (e) {
+      return INITIAL_PRODUCTS;
+    }
+  },
+
+  getProductById(id) {
+    return this.getProducts().find(p => p.id === id);
+  },
+
+  saveProducts(products) {
+    localStorage.setItem(this.KEYS.PRODUCTS, JSON.stringify(products));
+    window.dispatchEvent(new CustomEvent("products-updated"));
+  },
+
+  addProduct(productData) {
+    const products = this.getProducts();
+    const newProduct = {
+      ...productData,
+      id: "prod-" + Date.now().toString().slice(-6),
+      price: Number(productData.price) || 0,
+      oldPrice: Number(productData.oldPrice) || 0,
+      stock: Number(productData.stock) || 0
+    };
+    products.unshift(newProduct);
+    this.saveProducts(products);
+    return newProduct;
+  },
+
+  updateProduct(id, updatedFields) {
+    const products = this.getProducts();
+    const index = products.findIndex(p => p.id === id);
+    if (index !== -1) {
+      products[index] = { ...products[index], ...updatedFields };
+      if (updatedFields.price) products[index].price = Number(updatedFields.price);
+      if (updatedFields.stock !== undefined) products[index].stock = Number(updatedFields.stock);
+      this.saveProducts(products);
+      return products[index];
+    }
+    return null;
+  },
+
+  deleteProduct(id) {
+    let products = this.getProducts();
+    products = products.filter(p => p.id !== id);
+    this.saveProducts(products);
+  },
+
+  resetProductsToDefault() {
+    localStorage.setItem(this.KEYS.PRODUCTS, JSON.stringify(INITIAL_PRODUCTS));
+    window.dispatchEvent(new CustomEvent("products-updated"));
+  },
+
+  // === PANIER ===
+  getCart() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.CART)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveCart(cart) {
+    localStorage.setItem(this.KEYS.CART, JSON.stringify(cart));
+    window.dispatchEvent(new CustomEvent("cart-updated"));
+  },
+
+  addToCart(productId, quantity = 1) {
+    const product = this.getProductById(productId);
+    if (!product) return false;
+
+    const cart = this.getCart();
+    const existingIndex = cart.findIndex(item => item.id === productId);
+
+    if (existingIndex !== -1) {
+      const newQty = cart[existingIndex].quantity + quantity;
+      // Vérification du stock
+      if (product.stock && newQty > product.stock) {
+        cart[existingIndex].quantity = product.stock;
+      } else {
+        cart[existingIndex].quantity = newQty;
+      }
+    } else {
+      cart.push({
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        condition: product.condition,
+        price: product.price,
+        image: product.image,
+        quantity: Math.min(quantity, product.stock || 99)
+      });
+    }
+
+    this.saveCart(cart);
+    return true;
+  },
+
+  updateCartQuantity(productId, quantity) {
+    let cart = this.getCart();
+    const product = this.getProductById(productId);
+    const item = cart.find(i => i.id === productId);
+
+    if (item) {
+      if (quantity <= 0) {
+        cart = cart.filter(i => i.id !== productId);
+      } else {
+        const maxStock = product ? product.stock : 99;
+        item.quantity = Math.min(quantity, maxStock);
+      }
+      this.saveCart(cart);
+    }
+  },
+
+  removeFromCart(productId) {
+    let cart = this.getCart();
+    cart = cart.filter(i => i.id !== productId);
+    this.saveCart(cart);
+  },
+
+  clearCart() {
+    this.saveCart([]);
+  },
+
+  getCartCount() {
+    return this.getCart().reduce((sum, item) => sum + item.quantity, 0);
+  },
+
+  getCartSubtotal() {
+    return this.getCart().reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  },
+
+  // === COMMANDES ===
+  getOrders() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.ORDERS)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveOrders(orders) {
+    localStorage.setItem(this.KEYS.ORDERS, JSON.stringify(orders));
+    window.dispatchEvent(new CustomEvent("orders-updated"));
+  },
+
+  createOrder(orderData) {
+    const orders = this.getOrders();
+    const orderNumber = "MN-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+
+    const newOrder = {
+      id: orderNumber,
+      date: new Date().toISOString(),
+      customer: orderData.customer,
+      items: orderData.items,
+      subtotal: orderData.subtotal,
+      shippingFee: orderData.shippingFee || 0,
+      total: orderData.total,
+      paymentMethod: orderData.paymentMethod, // WAVE, ORANGE_MONEY, MTN_MOMO, MOOV, CASH_ON_DELIVERY, BANK_TRANSFER
+      paymentStatus: orderData.paymentStatus || "PENDING",
+      orderStatus: "NEW", // NEW, PROCESSING, SHIPPED, DELIVERED, CANCELLED
+      notes: orderData.notes || ""
+    };
+
+    // Décrémenter les stocks
+    const products = this.getProducts();
+    newOrder.items.forEach(item => {
+      const prod = products.find(p => p.id === item.id);
+      if (prod && prod.stock >= item.quantity) {
+        prod.stock -= item.quantity;
+      }
+    });
+    this.saveProducts(products);
+
+    orders.unshift(newOrder);
+    this.saveOrders(orders);
+    this.clearCart();
+
+    return newOrder;
+  },
+
+  updateOrderStatus(orderId, orderStatus, paymentStatus = null) {
+    const orders = this.getOrders();
+    const order = orders.find(o => o.id === orderId);
+    if (order) {
+      order.orderStatus = orderStatus;
+      if (paymentStatus) order.paymentStatus = paymentStatus;
+      this.saveOrders(orders);
+      return order;
+    }
+    return null;
+  },
+
+  // === TICKETS DE MAINTENANCE / SERVICES ===
+  getTickets() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.TICKETS)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveTickets(tickets) {
+    localStorage.setItem(this.KEYS.TICKETS, JSON.stringify(tickets));
+    window.dispatchEvent(new CustomEvent("tickets-updated"));
+  },
+
+  createTicket(ticketData) {
+    const tickets = this.getTickets();
+    const ticketId = "TKT-" + new Date().getFullYear() + "-" + Math.floor(100 + Math.random() * 900);
+
+    const newTicket = {
+      id: ticketId,
+      date: new Date().toISOString(),
+      type: ticketData.type || "REPAIR",
+      clientName: ticketData.clientName,
+      phone: ticketData.phone,
+      email: ticketData.email || "",
+      device: ticketData.device,
+      location: ticketData.location,
+      issue: ticketData.issue,
+      status: "NEW" // NEW, CONTACTED, IN_PROGRESS, COMPLETED, CANCELLED
+    };
+
+    tickets.unshift(newTicket);
+    this.saveTickets(tickets);
+    return newTicket;
+  },
+
+  updateTicketStatus(ticketId, status) {
+    const tickets = this.getTickets();
+    const ticket = tickets.find(t => t.id === ticketId);
+    if (ticket) {
+      ticket.status = status;
+      this.saveTickets(tickets);
+      return ticket;
+    }
+    return null;
+  },
+
+  // === DEVIS B2B / PROFORMA ===
+  getQuotes() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.QUOTES)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveQuotes(quotes) {
+    localStorage.setItem(this.KEYS.QUOTES, JSON.stringify(quotes));
+    window.dispatchEvent(new CustomEvent("quotes-updated"));
+  },
+
+  createQuote(quoteData) {
+    const quotes = this.getQuotes();
+    const quoteNumber = "DEV-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+
+    const newQuote = {
+      id: quoteNumber,
+      date: new Date().toISOString(),
+      companyName: quoteData.companyName,
+      contactPerson: quoteData.contactPerson,
+      phone: quoteData.phone,
+      email: quoteData.email,
+      ncc: quoteData.ncc || "Non spécifié",
+      address: quoteData.address || "Côte d'Ivoire",
+      serviceType: quoteData.serviceType,
+      items: quoteData.items || [],
+      estimatedTotal: quoteData.estimatedTotal || 0,
+      details: quoteData.details || "",
+      status: "PENDING"
+    };
+
+    quotes.unshift(newQuote);
+    this.saveQuotes(quotes);
+    return newQuote;
+  },
+
+  // === ADMIN AUTHENTICATION ===
+  isAdminAuthenticated() {
+    return sessionStorage.getItem(this.KEYS.ADMIN_AUTH) === "true";
+  },
+
+  adminLogin(password) {
+    // Mot de passe de démonstration
+    if (password === "admin123" || password === "mntech2026") {
+      sessionStorage.setItem(this.KEYS.ADMIN_AUTH, "true");
+      return true;
+    }
+    return false;
+  },
+
+  adminLogout() {
+    sessionStorage.removeItem(this.KEYS.ADMIN_AUTH);
+  }
+};
+
+// Initialisation globale
+Store.init();
