@@ -85,3 +85,34 @@ L'application est **100% autonome** et ne nécessite **aucune installation de se
 ### Identifiants Administrateur pour les tests :
 * **Onglet :** [Admin](index.html#admin)
 * **Mot de passe :** `admin123`
+
+---
+
+## 🚀 Publication automatique (GitHub Pages)
+
+Le site est publié automatiquement sur **https://noelmagbi09.github.io/MNSERVICETECH/** :
+
+* GitHub Pages sert la branche `main` à la racine du dépôt.
+* **Chaque fusion (merge) ou push sur `main` déclenche une republication automatique** (quelques secondes/minutes).
+* Fichier `.nojekyll` présent : les fichiers sont servis tels quels, sans traitement Jekyll.
+
+Pour publier une nouvelle version : valider les modifications sur la branche de travail, les fusionner dans `main` (pull request), puis vérifier que le build Pages est passé à `built` dans *Settings → Pages* du dépôt.
+
+---
+
+## ✨ Améliorations récentes
+
+* **🏠 Offres du moment sur l'accueil :** sélection automatique des 4 articles les plus remisés du catalogue, directement sur la page d'accueil.
+* **🔐 Sécurité renforcée (anti-XSS) :** toutes les données saisies (clients, produits ajoutés via l'admin, demandes B2B…) sont échappées avant affichage dans les pages, les tableaux admin et les factures proforma.
+* **✏️ Admin enrichi :** modification d'un produit existant (la modale se pré-remplit), champ « ancien prix » pour les promotions, et boutons +/− pour ajuster le stock sans ouvrir la fiche.
+* **🔎 Recherche plus tolérante :** insensible aux accents et à la casse (« reconditionne », « elitebook »…), y compris sur le nom de la catégorie.
+* **🧾 Tickets SAV mieux suivis :** progression visuelle en 4 étapes (Reçu → Contacté → Réparation → Prêt), bannières explicites en cas d'annulation (commandes et tickets), et recherche validée par la touche Entrée.
+* **🎫 Confirmation de ticket SAV :** après l'envoi du formulaire, une modale affiche le numéro de ticket avec les boutons WhatsApp et « Suivre l'avancement » (au lieu d'une ouverture WhatsApp automatique susceptible d'être bloquée).
+* **🛠️ Formulaire SAV intelligent :** le bouton « Réserver » d'un service pré-sélectionne le bon type d'intervention et pré-remplit la description, sans polluer le champ « modèle de l'appareil ».
+* **🔢 Identifiants fiables :** les numéros de commande (MN-…), tickets (TKT-…) et devis (DEV-…) sont générés sans collision ; le stock ne peut plus passer en négatif et la quantité en fiche produit est bornée au stock disponible.
+* **⌨️ Accessibilité :** fermeture des modales par la touche Échap ou un clic sur le fond assombri, verrouillage du défilement page quand une modale est ouverte, `aria-expanded` sur le menu mobile, libellés sur les boutons icônes, focus visible au clavier, respect de `prefers-reduced-motion`, autocomplétion/clavier adapté sur les champs téléphone et e-mail.
+* **📱 PWA & référencement :** icônes locales (192/512 px + favicon SVG, fonctionne aussi hors-ligne), service worker v2 (navigation réseau d'abord, cache limité aux fichiers du site), balises OpenGraph/Twitter et données structurées LocalBusiness, polices chargées en `<link>` plutôt qu'en `@import`.
+* **📱 Compatible téléphone, tablette et ordinateur :** grille produits en 2 colonnes sur mobile (3-4 sur ordinateur) avec cartes compactes et boutons empilés sur petit écran ; en-tête compact ; tableaux admin et proforma défilants horizontalement plutôt qu'écrasés ; champs de saisie en 16 px sur mobile (fini le zoom auto iOS) ; cibles tactiles ≥ 40 px ; modales limitées à la hauteur d'écran réelle (`dvh`, barres du navigateur mobile incluses) ; bouton WhatsApp respectant la zone de sécurité des écrans à encoche ; aucun défilement horizontal parasite.
+* **🎨 Nouveau logo professionnel :** monogramme « MN » en ligature (montant central partagé, nœud circuit ambre) sur dégradé bleu marine/royal, nom « MN SERVICE TECH » en grand et bicolore dans l'en-tête, sur la proforma et dans le pied de page. Fichiers réutilisables dans `icons/` : `logo.svg` / `logo.png` (fond clair), `logo-white.png` (fond sombre), `logo-mark.svg` (symbole seul, favicon et écrans d'accueil PWA).
+* **🖥️ Catalogue élargi — autres marques & unités centrales :** nouveaux ordinateurs portables **ASUS** (Vivobook, ROG Strix G15 gaming), **Acer** Aspire 5, **MSI** Modern 14, **Dell** Inspiron 15 et Lenovo IdeaPad occasion ; nouvelle catégorie **« Unités Centrales / PC Bureau »** (HP EliteDesk 800 G4, Dell OptiPlex 5070, Lenovo ThinkCentre M720q Tiny, PC gamer sur mesure assemblé en atelier, Apple iMac M1), avec carte dédiée sur l'accueil. Le catalogue se met à jour automatiquement chez les visiteurs existants, sans écraser les produits ajoutés/modifiés dans l'admin.
+* **☎️ Numéro WhatsApp centralisé :** le numéro officiel **+225 05 46 42 88 48** est défini une seule fois dans `js/data.js` (`COMPANY_INFO.whatsapp`) et s'applique automatiquement à tous les liens WhatsApp du site — accueil, fiches produits, panier, confirmation de commande, tickets SAV et proforma B2B. Pour changer de numéro, une seule ligne à modifier.

@@ -7,6 +7,7 @@ const COMPANY_INFO = {
   name: "MN SERVICE TECH",
   tagline: "Vente de matériel informatique & Prestations techniques de pointe",
   phone: "+225 05 46 42 88 48",
+  // 👉 NUMÉRO WHATSAPP OFFICIEL — pour le changer, modifier cette seule ligne :
   whatsapp: "2250546428848",
   email: "noelmagbi09@gmail.com",
   locations: ["Yamoussoukro", "Abidjan", "Livraison partout en Côte d'Ivoire"],
@@ -19,6 +20,7 @@ const CATEGORIES = [
   { id: "all", name: "Tous les produits", icon: "bi-grid-fill" },
   { id: "laptop-new", name: "Ordinateurs Neufs", icon: "bi-laptop" },
   { id: "laptop-used", name: "Ordinateurs Reconditionnés / Occasion", icon: "bi-arrow-repeat" },
+  { id: "desktop", name: "Unités Centrales / PC Bureau", icon: "bi-pc-display-horizontal" },
   { id: "peripherals", name: "Périphériques & Imprimantes", icon: "bi-printer-fill" },
   { id: "software", name: "Logiciels & Licences", icon: "bi-shield-check" },
   { id: "accessories", name: "Accessoires & Réseau", icon: "bi-router-fill" }
@@ -226,6 +228,237 @@ const INITIAL_PRODUCTS = [
       os: "macOS Sequoia dernière version"
     },
     description: "Autonomie record et puissance phénoménale dans un silence total (sans ventilateur). Idéal pour les graphistes, créateurs de contenu et cadres d'entreprise."
+  },
+  {
+    id: "prod-011",
+    name: "ASUS Vivobook 15 - Ryzen 5 / 16 Go / 512 Go SSD",
+    category: "laptop-new",
+    condition: "Produit Neuf scellé",
+    badge: "Nouveau",
+    price: 320000,
+    oldPrice: 350000,
+    stock: 5,
+    warranty: "12 mois de garantie constructeur",
+    image: "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "AMD Ryzen 5 7530U (6 cœurs)",
+      ram: "16 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "15.6 pouces Full HD anti-reflets",
+      battery: "Autonomie jusqu'à 8h",
+      os: "Windows 11 Famille"
+    },
+    description: "Ultra-portable polyvalent d'ASUS : châssis fin et léger, écran NanoEdge, idéal pour le travail, les études et la bureautique quotidienne."
+  },
+  {
+    id: "prod-012",
+    name: "Acer Aspire 5 - Intel Core i5 12è Gén",
+    category: "laptop-new",
+    condition: "Produit Neuf scellé",
+    badge: "Bon Rapport Qualité-Prix",
+    price: 285000,
+    oldPrice: 315000,
+    stock: 6,
+    warranty: "12 mois de garantie constructeur",
+    image: "https://images.unsplash.com/photo-1531297484001-80022131f5a1?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i5-1235U (10 cœurs)",
+      ram: "8 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "15.6 pouces Full HD IPS",
+      battery: "Autonomie jusqu'à 9h",
+      os: "Windows 11 Famille"
+    },
+    description: "Le best-seller accessible d'Acer : performances solides, grand écran confortable et finition aluminium. Parfait premier ordinateur pour étudiants et familles."
+  },
+  {
+    id: "prod-013",
+    name: "MSI Modern 14 - Ryzen 5 Ultra-léger (1,19 kg)",
+    category: "laptop-new",
+    condition: "Produit Neuf scellé",
+    badge: "Ultra-léger",
+    price: 345000,
+    oldPrice: 375000,
+    stock: 4,
+    warranty: "12 mois de garantie constructeur",
+    image: "https://images.unsplash.com/photo-1484788984921-03950022c9ef?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "AMD Ryzen 5 7530U",
+      ram: "16 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "14 pouces Full HD 100% sRGB",
+      battery: "Autonomie jusqu'à 12h",
+      os: "Windows 11 Famille"
+    },
+    description: "Seulement 1,19 kg pour une mobilité totale entre Yamoussoukro et Abidjan. Écran fidèle aux couleurs, apprécié des créatifs et des professionnels nomades."
+  },
+  {
+    id: "prod-014",
+    name: "ASUS ROG Strix G15 - PC Gamer RTX 3050 / i7",
+    category: "laptop-new",
+    condition: "Produit Neuf scellé",
+    badge: "Gaming RTX",
+    price: 650000,
+    oldPrice: 720000,
+    stock: 3,
+    warranty: "12 mois de garantie constructeur",
+    image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i7-12700H (14 cœurs)",
+      ram: "16 Go DDR5",
+      storage: "512 Go SSD NVMe",
+      screen: "15.6 pouces 144 Hz Full HD",
+      gpu: "NVIDIA GeForce RTX 3050 4 Go",
+      os: "Windows 11 Famille"
+    },
+    description: "La puissance gaming ROG : écran 144 Hz fluide, carte graphique RTX pour jouer et créer en 3D, refroidissement renforcé double ventilateur."
+  },
+  {
+    id: "prod-015",
+    name: "Lenovo IdeaPad Slim 3 - Occasion Grade B",
+    category: "laptop-used",
+    condition: "Occasion certifiée (Grade B)",
+    badge: "Petit Prix",
+    price: 145000,
+    oldPrice: 170000,
+    stock: 7,
+    warranty: "6 mois de garantie",
+    image: "https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i3-1115G4",
+      ram: "8 Go DDR4",
+      storage: "256 Go SSD",
+      screen: "15.6 pouces HD anti-reflets",
+      battery: "Batterie testée, autonomie honorable",
+      os: "Windows 11 Pro activé"
+    },
+    description: "Notre occasion la plus abordable : traces d'usage légères sans impact sur le fonctionnement, 100% révisé et nettoyé en atelier. Idéal premier PC ou machine d'appoint."
+  },
+  {
+    id: "prod-016",
+    name: "Dell Inspiron 15 (3530) - Core i5 13è Gén",
+    category: "laptop-new",
+    condition: "Produit Neuf scellé",
+    badge: "Nouveau",
+    price: 335000,
+    oldPrice: 365000,
+    stock: 4,
+    warranty: "12 mois de garantie constructeur",
+    image: "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i5-1335U (13è Gén)",
+      ram: "8 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "15.6 pouces Full HD 120 Hz",
+      battery: "Charge rapide ExpressCharge",
+      os: "Windows 11 Famille"
+    },
+    description: "La dernière génération Inspiron de Dell : processeur Intel 13è génération économe et rapide, écran 120 Hz agréable pour le travail comme pour les séries."
+  },
+  {
+    id: "prod-017",
+    name: "HP EliteDesk 800 G4 - Unité Centrale Professionnelle",
+    category: "desktop",
+    condition: "Occasion certifiée (Grade A)",
+    badge: "Bureautique Pro",
+    price: 185000,
+    oldPrice: 210000,
+    stock: 6,
+    warranty: "6 mois de garantie",
+    image: "https://images.unsplash.com/photo-1587831990711-23ca6441447b?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i5-8500",
+      ram: "16 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "Écran 22 pouces Full HD inclus",
+      os: "Windows 11 Pro + Office 2021",
+      connectivity: "USB-C, DisplayPort, 10 USB, lecteur SD"
+    },
+    description: "Tour professionnelle HP reconditionnée, testée et garantie : la machine de bureau fiable par excellence pour cabinets, administrations et PME. Écran, clavier et souris inclus."
+  },
+  {
+    id: "prod-018",
+    name: "Dell OptiPlex 5070 - Unité Centrale + Écran 22 pouces",
+    category: "desktop",
+    condition: "Occasion certifiée (Grade A)",
+    badge: "Top Vente Bureau",
+    price: 165000,
+    oldPrice: 190000,
+    stock: 5,
+    warranty: "6 mois de garantie",
+    image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i5-9500 (9è Gén)",
+      ram: "8 Go DDR4",
+      storage: "256 Go SSD + disque 1 To",
+      screen: "Écran 22 pouces Full HD inclus",
+      os: "Windows 11 Pro + Office 2021",
+      connectivity: "Double sortie vidéo, Wi-Fi optionnel"
+    },
+    description: "L'OptiPlex, reference des parcs informatiques d'entreprises : double stockage SSD+disque pour système rapide et gros fichiers, prêt à travailler dès la livraison."
+  },
+  {
+    id: "prod-019",
+    name: "Lenovo ThinkCentre M720q Tiny - Mini PC",
+    category: "desktop",
+    condition: "Occasion certifiée (Grade A)",
+    badge: "Mini PC",
+    price: 195000,
+    oldPrice: 225000,
+    stock: 4,
+    warranty: "6 mois de garantie",
+    image: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Intel Core i5-8500T (35W)",
+      ram: "16 Go DDR4",
+      storage: "512 Go SSD NVMe",
+      screen: "Pilotage de 2 écrans 4K via USB-C",
+      os: "Windows 11 Pro + Office 2021",
+      connectivity: "Boîtier 1 litre, fixation VESA derrière l'écran"
+    },
+    description: "Un litre de volume, toute la puissance d'un PC de bureau : le mini PC ThinkCentre se fixe derrière l'écran. Parfait pour les espaces réduits, l'affichage et la bureautique."
+  },
+  {
+    id: "prod-020",
+    name: "PC Gamer sur Mesure Ryzen 5 / RTX 3060 (Assemblé en atelier)",
+    category: "desktop",
+    condition: "Produit Neuf assemblé",
+    badge: "Gaming RGB",
+    price: 650000,
+    oldPrice: 720000,
+    stock: 3,
+    warranty: "12 mois de garantie atelier",
+    image: "https://images.unsplash.com/photo-1624705002806-5d72df19c3ad?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "AMD Ryzen 5 5600 (6 cœurs / 12 threads)",
+      ram: "16 Go DDR4 RGB 3200 MHz",
+      storage: "1 To SSD NVMe Gen4",
+      gpu: "NVIDIA GeForce RTX 3060 12 Go",
+      screen: "Écran gaming 27 pouces QHD 165 Hz en option",
+      os: "Windows 11 Pro + pilotes et jeux testés"
+    },
+    description: "Assemblé, câblé et testé par notre atelier de Yamoussoukro : boîtier RGB vitré, pièces neuves garanties, prêt à jouer en 1440p. Montage personnalisé sur demande."
+  },
+  {
+    id: "prod-021",
+    name: "Apple iMac 24 pouces (Puce M1) - Tout-en-un",
+    category: "desktop",
+    condition: "Occasion certifiée (État Neuf)",
+    badge: "Puce M1",
+    price: 545000,
+    oldPrice: 600000,
+    stock: 2,
+    warranty: "6 mois de garantie",
+    image: "https://images.unsplash.com/photo-1547394765-185e1e68f34e?w=600&auto=format&fit=crop&q=80",
+    specs: {
+      processor: "Apple M1 (7 cœurs GPU)",
+      ram: "8 Go de mémoire unifiée",
+      storage: "256 Go SSD",
+      screen: "24 pouces Retina 4.5K",
+      os: "macOS Sequoia à jour",
+      connectivity: "4 ports Thunderbolt / USB-C, Wi-Fi 6"
+    },
+    description: "Le tout-en-un iconique d'Apple : dalle Retina 4.5K éblouissante, silence absolu et puissance de la puce M1. Clavier et souris Apple inclus, état impeccable vérifié en atelier."
   }
 ];
 

@@ -7,6 +7,7 @@ const Store = {
   // Clés LocalStorage
   KEYS: {
     PRODUCTS: "mn_products_v1",
+    CATALOGUE_VERSION: "mn_products_catalogue_version",
     CART: "mn_cart_v1",
     ORDERS: "mn_orders_v1",
     TICKETS: "mn_tickets_v1",
@@ -18,6 +19,17 @@ const Store = {
   init() {
     if (!localStorage.getItem(this.KEYS.PRODUCTS)) {
       localStorage.setItem(this.KEYS.PRODUCTS, JSON.stringify(INITIAL_PRODUCTS));
+    }
+    // Nouvelles marques / unités centrales : ajouter les produits par défaut
+    // manquants UNE seule fois (les modifications et suppressions de l'admin
+    // sont ensuite conservées).
+    if (!localStorage.getItem(this.KEYS.CATALOGUE_VERSION)) {
+      const stored = this.getProducts();
+      const missing = INITIAL_PRODUCTS.filter(p => !stored.some(s => s.id === p.id));
+      if (missing.length > 0) {
+        localStorage.setItem(this.KEYS.PRODUCTS, JSON.stringify([...missing, ...stored]));
+      }
+      localStorage.setItem(this.KEYS.CATALOGUE_VERSION, "v2-marques-unites-centrales");
     }
     if (!localStorage.getItem(this.KEYS.CART)) {
       localStorage.setItem(this.KEYS.CART, JSON.stringify([]));
@@ -129,6 +141,42 @@ const Store = {
     return new Intl.NumberFormat("fr-FR").format(Math.round(amount)) + " FCFA";
   },
 
+  // Échappement HTML : toute donnée (saisie client, produit admin…)
+  // injectée dans le DOM via innerHTML doit passer par ici pour éviter
+  // les injections de HTML/script (XSS).
+  escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
+  // Normalisation texte pour la recherche : minuscules + suppression
+  // des accents ("reconditionne" trouve "Reconditionné").
+  normalizeText(value) {
+    return String(value ?? "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  },
+
+  // Génère un identifiant unique du type préfixe-année-XXXX
+  // en vérifiant qu'il n'existe pas déjà (évite les collisions
+  // qui rendaient le suivi ambigu).
+  uniqueId(prefix, existingIds, digits = 4) {
+    const year = new Date().getFullYear();
+    const min = digits === 3 ? 100 : 1000;
+    const max = digits === 3 ? 1000 : 10000;
+    let id;
+    do {
+      id = `${prefix}-${year}-${Math.floor(min + Math.random() * (max - min))}`;
+    } while (existingIds.includes(id));
+    return id;
+  },
+
   // Formatage date lisible
   formatDate(dateStr) {
     if (!dateStr) return "-";
@@ -162,9 +210,13 @@ const Store = {
 
   addProduct(productData) {
     const products = this.getProducts();
+    let newId;
+    do {
+      newId = "prod-" + Date.now().toString().slice(-6) + Math.floor(Math.random() * 90 + 10);
+    } while (products.some(p => p.id === newId));
     const newProduct = {
       ...productData,
-      id: "prod-" + Date.now().toString().slice(-6),
+      id: newId,
       price: Number(productData.price) || 0,
       oldPrice: Number(productData.oldPrice) || 0,
       stock: Number(productData.stock) || 0
@@ -293,7 +345,7 @@ const Store = {
 
   createOrder(orderData) {
     const orders = this.getOrders();
-    const orderNumber = "MN-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+    const orderNumber = this.uniqueId("MN", orders.map(o => o.id));
 
     const newOrder = {
       id: orderNumber,
@@ -309,12 +361,12 @@ const Store = {
       notes: orderData.notes || ""
     };
 
-    // Décrémenter les stocks
+    // Décrémenter les stocks (jamais en dessous de 0)
     const products = this.getProducts();
     newOrder.items.forEach(item => {
       const prod = products.find(p => p.id === item.id);
-      if (prod && prod.stock >= item.quantity) {
-        prod.stock -= item.quantity;
+      if (prod) {
+        prod.stock = Math.max(0, (prod.stock || 0) - item.quantity);
       }
     });
     this.saveProducts(products);
@@ -354,7 +406,7 @@ const Store = {
 
   createTicket(ticketData) {
     const tickets = this.getTickets();
-    const ticketId = "TKT-" + new Date().getFullYear() + "-" + Math.floor(100 + Math.random() * 900);
+    const ticketId = this.uniqueId("TKT", tickets.map(t => t.id), 3);
 
     const newTicket = {
       id: ticketId,
@@ -401,7 +453,7 @@ const Store = {
 
   createQuote(quoteData) {
     const quotes = this.getQuotes();
-    const quoteNumber = "DEV-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
+    const quoteNumber = this.uniqueId("DEV", quotes.map(q => q.id));
 
     const newQuote = {
       id: quoteNumber,
