@@ -92,11 +92,11 @@ L'application est **100% autonome** et ne nécessite **aucune installation de se
 
 Le site est publié automatiquement sur **https://noelmagbi09.github.io/MNSERVICETECH/** :
 
-* GitHub Pages sert la branche `main` à la racine du dépôt.
-* **Chaque fusion (merge) ou push sur `main` déclenche une republication automatique** (quelques secondes/minutes).
+* La publication est assurée par **GitHub Actions** (source Pages : *GitHub Actions*) via le workflow `.github/workflows/publish-pages.yml`.
+* **Chaque fusion (merge) ou push sur `main` déclenche automatiquement un nouveau déploiement** du site (quelques secondes/minutes) : les modifications fusionnées dans `main` sont donc en ligne sans aucune action manuelle.
 * Fichier `.nojekyll` présent : les fichiers sont servis tels quels, sans traitement Jekyll.
 
-Pour publier une nouvelle version : valider les modifications sur la branche de travail, les fusionner dans `main` (pull request), puis vérifier que le build Pages est passé à `built` dans *Settings → Pages* du dépôt.
+Pour publier une nouvelle version : valider les modifications sur la branche de travail, les fusionner dans `main` (pull request) — le site est republié automatiquement par GitHub Actions (suivi possible dans l'onglet *Actions* du dépôt).
 
 ---
 
