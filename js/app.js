@@ -10,6 +10,7 @@ const App = {
   selectedShippingFee: 1500,
   selectedShippingCity: "Abidjan (Cocody, Plateau, Marcory, Treichville)",
   editingProductId: null,
+  overviewDays: 14,
 
   init() {
     this.bindEvents();
@@ -1193,6 +1194,7 @@ Localisation : ${ticket.location}`;
       this.renderAdminOrders();
       this.renderAdminTickets();
       this.renderAdminQuotes();
+      this.renderAdminOverview();
     } else {
       authBox.classList.remove("hidden");
       dashboardBox.classList.add("hidden");
@@ -1444,6 +1446,301 @@ Localisation : ${ticket.location}`;
         </td>
       </tr>
     `).join("");
+  },
+
+  // === TABLEAU DE BORD PROFESSIONNEL (vue d'ensemble) ===
+  renderAdminOverview() {
+    const products = Store.getProducts();
+    const el = (id) => document.getElementById(id);
+
+    if (el("kpi-quotes-count")) el("kpi-quotes-count").textContent = Store.getQuotes().length;
+
+    const lowCount = products.filter(p => (p.stock || 0) <= 3).length;
+    const lowEl = el("kpi-low-stock-count");
+    if (lowEl) {
+      lowEl.textContent = lowCount;
+      lowEl.className = `text-xl sm:text-2xl font-black font-mono mt-1 ${lowCount > 0 ? "text-rose-600" : "text-emerald-600"}`;
+    }
+
+    this.renderRevenueChart(this.overviewDays || 14);
+    this.renderOrdersDonut();
+    this.renderTopProducts();
+    this.renderTicketsStats();
+    this.renderLowStock();
+    this.renderRecentActivity();
+
+    [7, 14, 30].forEach(days => {
+      const btn = el(`ov-period-${days}`);
+      if (!btn) return;
+      const active = days === (this.overviewDays || 14);
+      btn.classList.toggle("bg-blue-700", active);
+      btn.classList.toggle("text-white", active);
+      btn.classList.toggle("bg-slate-100", !active);
+      btn.classList.toggle("text-slate-600", !active);
+    });
+  },
+
+  setOverviewPeriod(days) {
+    this.overviewDays = days;
+    this.renderAdminOverview();
+  },
+
+  renderRevenueChart(days) {
+    const container = document.getElementById("ov-revenue-chart");
+    const totalEl = document.getElementById("ov-revenue-total");
+    if (!container) return;
+
+    const dayMs = 86400000;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const buckets = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * dayMs);
+      buckets.push({ date: d, key: keyOf(d), total: 0 });
+    }
+    const byKey = new Map(buckets.map(b => [b.key, b]));
+    Store.getOrders()
+      .filter(o => o.orderStatus !== "CANCELLED")
+      .forEach(o => {
+        const b = byKey.get(keyOf(new Date(o.date)));
+        if (b) b.total += Number(o.total) || 0;
+      });
+
+    const periodTotal = buckets.reduce((sum, b) => sum + b.total, 0);
+    if (totalEl) totalEl.textContent = `${Store.formatFCFA(periodTotal)} · ${days} jours`;
+
+    const max = Math.max(...buckets.map(b => b.total), 0);
+    if (max === 0) {
+      container.innerHTML = `<div class="py-14 text-center text-sm text-slate-400"><i class="bi bi-graph-down text-3xl block mb-2 text-slate-300"></i>Aucune vente sur les ${days} derniers jours.</div>`;
+      return;
+    }
+
+    const W = 680, H = 250, padT = 28, padB = 30, padX = 10;
+    const chartH = H - padT - padB;
+    const slot = (W - padX * 2) / buckets.length;
+    const barW = Math.max(5, Math.min(42, slot * 0.62));
+    const fmtDay = (d) => d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }).replace(".", "");
+    const labelEvery = Math.max(1, Math.ceil(buckets.length / 8));
+
+    let bars = "";
+    buckets.forEach((b, i) => {
+      const h = Math.max(3, (b.total / max) * chartH);
+      const x = padX + slot * i + (slot - barW) / 2;
+      const y = padT + chartH - h;
+      const isToday = i === buckets.length - 1;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${isToday ? "#f59e0b" : "#2563eb"}" opacity="${isToday ? 1 : 0.82}"><title>${fmtDay(b.date)} — ${Store.formatFCFA(b.total)}</title></rect>`;
+      if (b.total > 0) bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">${b.total >= 1000 ? Math.round(b.total / 1000) + "k" : b.total}</text>`;
+      if (i % labelEvery === 0 || isToday) bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#94a3b8">${fmtDay(b.date)}</text>`;
+    });
+
+    const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+      const y = padT + chartH - f * chartH;
+      return `<line x1="${padX}" y1="${y.toFixed(1)}" x2="${W - padX}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"${f === 0 ? "" : ' stroke-dasharray="3 4"'}/>`;
+    }).join("");
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="Chiffre d'affaires sur ${days} jours">
+        ${gridLines}
+        <text x="${padX}" y="14" font-size="11" font-weight="700" fill="#64748b">Max : ${Store.formatFCFA(max)} / jour</text>
+        ${bars}
+      </svg>
+      <p class="text-[11px] text-slate-400 mt-1 flex items-center gap-3">
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-700 inline-block"></span>CA du jour</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>Aujourd'hui</span>
+      </p>`;
+  },
+
+  renderOrdersDonut() {
+    const container = document.getElementById("ov-orders-donut");
+    if (!container) return;
+
+    const defs = [
+      { key: "NEW", label: "Nouveau", color: "#3b82f6" },
+      { key: "PROCESSING", label: "En préparation", color: "#f59e0b" },
+      { key: "SHIPPED", label: "En livraison", color: "#8b5cf6" },
+      { key: "DELIVERED", label: "Livré", color: "#10b981" },
+      { key: "CANCELLED", label: "Annulé", color: "#f43f5e" }
+    ];
+    const orders = Store.getOrders();
+    const counts = defs.map(d => ({ ...d, count: orders.filter(o => o.orderStatus === d.key).length }));
+    const total = orders.length;
+
+    if (total === 0) {
+      container.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">Aucune commande pour le moment.</div>`;
+      return;
+    }
+
+    const r = 70, C = 2 * Math.PI * r;
+    let offset = 0;
+    const circles = counts.filter(c => c.count > 0).map(c => {
+      const len = (c.count / total) * C;
+      const seg = `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${c.color}" stroke-width="26" stroke-dasharray="${len.toFixed(1)} ${(C - len).toFixed(1)}" stroke-dashoffset="${(-offset).toFixed(1)}"><title>${c.label} : ${c.count}</title></circle>`;
+      offset += len;
+      return seg;
+    }).join("");
+
+    const legend = counts.map(c => `
+      <li class="flex items-center gap-2 text-xs">
+        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${c.color}"></span>
+        <span class="text-slate-600 flex-1">${c.label}</span>
+        <strong class="text-slate-900 font-mono">${c.count}</strong>
+        <span class="text-slate-400 font-mono w-10 text-right">${Math.round((c.count / total) * 100)}%</span>
+      </li>`).join("");
+
+    container.innerHTML = `
+      <div class="flex items-center gap-4">
+        <div class="relative w-36 h-36 flex-shrink-0">
+          <svg viewBox="0 0 180 180" class="w-full h-full -rotate-90" role="img" aria-label="Répartition des commandes par statut">${circles}</svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span class="text-2xl font-black text-slate-900 leading-none">${total}</span>
+            <span class="text-[10px] uppercase tracking-wide text-slate-400 font-bold mt-1">commandes</span>
+          </div>
+        </div>
+        <ul class="flex-1 space-y-2 min-w-0">${legend}</ul>
+      </div>`;
+  },
+
+  renderTopProducts() {
+    const container = document.getElementById("ov-top-products");
+    if (!container) return;
+
+    const map = new Map();
+    Store.getOrders()
+      .filter(o => o.orderStatus !== "CANCELLED")
+      .forEach(o => {
+        (o.items || []).forEach(it => {
+          const cur = map.get(it.id) || { name: it.name, qty: 0, revenue: 0 };
+          cur.qty += it.quantity || 0;
+          cur.revenue += (it.price || 0) * (it.quantity || 0);
+          map.set(it.id, cur);
+        });
+      });
+
+    const top = [...map.values()].sort((x, y) => y.qty - x.qty || y.revenue - x.revenue).slice(0, 5);
+    if (!top.length) {
+      container.innerHTML = `<p class="py-8 text-center text-xs text-slate-400">Aucune vente enregistrée pour le moment.</p>`;
+      return;
+    }
+
+    const maxQty = Math.max(...top.map(t => t.qty), 1);
+    container.innerHTML = top.map((t, i) => `
+      <div>
+        <div class="flex items-baseline gap-2 text-xs mb-1">
+          <span class="font-black text-slate-300 w-4 flex-shrink-0">${i + 1}.</span>
+          <span class="font-semibold text-slate-800 flex-1 truncate">${Store.escapeHtml(t.name)}</span>
+          <span class="font-mono text-slate-500 flex-shrink-0">×${t.qty}</span>
+          <strong class="font-mono text-blue-700 flex-shrink-0">${Store.formatFCFA(t.revenue)}</strong>
+        </div>
+        <div class="h-2 rounded-full bg-slate-100 overflow-hidden ml-6"><div class="h-full bg-blue-600 rounded-full" style="width:${Math.round((t.qty / maxQty) * 100)}%"></div></div>
+      </div>`).join("");
+  },
+
+  renderTicketsStats() {
+    const container = document.getElementById("ov-tickets-stats");
+    if (!container) return;
+
+    const defs = [
+      { key: "NEW", label: "Nouveau", color: "#3b82f6" },
+      { key: "CONTACTED", label: "Contacté", color: "#6366f1" },
+      { key: "IN_PROGRESS", label: "En réparation", color: "#f59e0b" },
+      { key: "COMPLETED", label: "Terminé / prêt", color: "#10b981" },
+      { key: "CANCELLED", label: "Annulé", color: "#f43f5e" }
+    ];
+    const tickets = Store.getTickets();
+    const max = Math.max(1, ...defs.map(d => tickets.filter(t => t.status === d.key).length));
+
+    container.innerHTML = defs.map(d => {
+      const n = tickets.filter(t => t.status === d.key).length;
+      return `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-600 font-medium">${d.label}</span>
+            <strong class="text-slate-900 font-mono">${n}</strong>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.round((n / max) * 100)}%;background:${d.color}"></div></div>
+        </div>`;
+    }).join("") + `<p class="text-[11px] text-slate-400 pt-1">${tickets.length} ticket(s) au total</p>`;
+  },
+
+  renderLowStock() {
+    const container = document.getElementById("ov-low-stock");
+    if (!container) return;
+
+    const low = Store.getProducts().filter(p => (p.stock || 0) <= 3).sort((x, y) => x.stock - y.stock);
+    if (!low.length) {
+      container.innerHTML = `<div class="flex items-center gap-2 text-sm text-emerald-600 font-semibold py-3"><i class="bi bi-check-circle-fill"></i> Aucune alerte : tous les stocks dépassent 3 unités.</div>`;
+      return;
+    }
+
+    container.innerHTML = low.map(p => `
+      <button onclick="App.setAdminTab('products')" class="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 text-left transition">
+        <img src="${Store.escapeHtml(p.image)}" alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white flex-shrink-0">
+        <span class="flex-1 min-w-0">
+          <span class="block text-xs font-bold text-slate-800 truncate">${Store.escapeHtml(p.name)}</span>
+          <span class="block text-[11px] text-slate-400">${Store.escapeHtml(this.getCategoryName(p.category))}</span>
+        </span>
+        <span class="text-[11px] font-black px-2 py-0.5 rounded-full flex-shrink-0 ${p.stock === 0 ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-700"}">${p.stock === 0 ? "Rupture" : `Stock : ${p.stock}`}</span>
+      </button>`).join("");
+  },
+
+  renderRecentActivity() {
+    const ordersEl = document.getElementById("ov-recent-orders");
+    const ticketsEl = document.getElementById("ov-recent-tickets");
+
+    const orderPill = { NEW: "bg-blue-50 text-blue-700", PROCESSING: "bg-amber-50 text-amber-700", SHIPPED: "bg-purple-50 text-purple-700", DELIVERED: "bg-emerald-50 text-emerald-700", CANCELLED: "bg-rose-50 text-rose-700" };
+    const orderLabel = { NEW: "Nouveau", PROCESSING: "En préparation", SHIPPED: "En livraison", DELIVERED: "Livré", CANCELLED: "Annulé" };
+    const ticketPill = { NEW: "bg-blue-50 text-blue-700", CONTACTED: "bg-indigo-50 text-indigo-700", IN_PROGRESS: "bg-amber-50 text-amber-700", COMPLETED: "bg-emerald-50 text-emerald-700", CANCELLED: "bg-rose-50 text-rose-700" };
+    const ticketLabel = { NEW: "Nouveau", CONTACTED: "Contacté", IN_PROGRESS: "En réparation", COMPLETED: "Terminé / prêt", CANCELLED: "Annulé" };
+
+    if (ordersEl) {
+      const recent = [...Store.getOrders()].sort((x, y) => new Date(y.date) - new Date(x.date)).slice(0, 5);
+      ordersEl.innerHTML = recent.length ? recent.map(o => `
+        <button onclick="App.setAdminTab('orders')" class="w-full flex items-center gap-3 py-2.5 px-1 rounded-lg text-left hover:bg-slate-50 transition">
+          <span class="flex-1 min-w-0">
+            <span class="block font-mono font-bold text-xs text-blue-700">${Store.escapeHtml(o.id)}</span>
+            <span class="block text-xs text-slate-600 truncate">${Store.escapeHtml(o.customer?.fullName || "-")} · ${Store.formatDate(o.date)}</span>
+          </span>
+          <span class="text-xs font-mono font-bold text-slate-900 flex-shrink-0">${Store.formatFCFA(o.total)}</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${orderPill[o.orderStatus] || ""}">${orderLabel[o.orderStatus] || Store.escapeHtml(o.orderStatus)}</span>
+        </button>`).join("")
+        : `<p class="py-6 text-center text-xs text-slate-400">Aucune commande pour le moment.</p>`;
+    }
+
+    if (ticketsEl) {
+      const recent = [...Store.getTickets()].sort((x, y) => new Date(y.date) - new Date(x.date)).slice(0, 5);
+      ticketsEl.innerHTML = recent.length ? recent.map(t => `
+        <button onclick="App.setAdminTab('tickets')" class="w-full flex items-center gap-3 py-2.5 px-1 rounded-lg text-left hover:bg-slate-50 transition">
+          <span class="flex-1 min-w-0">
+            <span class="block font-mono font-bold text-xs text-amber-700">${Store.escapeHtml(t.id)}</span>
+            <span class="block text-xs text-slate-600 truncate">${Store.escapeHtml(t.device)} · ${Store.escapeHtml(t.clientName)}</span>
+          </span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${ticketPill[t.status] || ""}">${ticketLabel[t.status] || Store.escapeHtml(t.status)}</span>
+        </button>`).join("")
+        : `<p class="py-6 text-center text-xs text-slate-400">Aucun ticket pour le moment.</p>`;
+    }
+  },
+
+  exportAdminData() {
+    const data = {
+      exportedAt: new Date().toISOString(),
+      company: "MN SERVICE TECH",
+      whatsapp: COMPANY_INFO.whatsapp,
+      products: Store.getProducts(),
+      orders: Store.getOrders(),
+      tickets: Store.getTickets(),
+      quotes: Store.getQuotes()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mn-service-tech-export-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    this.showToast("Données exportées (JSON)");
   },
 
   resetDemoData() {

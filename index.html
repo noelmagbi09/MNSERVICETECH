@@ -887,7 +887,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
         </div>
 
         <!-- 4 Indicateurs Clés (KPIs) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <span class="text-xs font-bold text-slate-400 uppercase">Chiffre d'affaires Ventes</span>
             <p id="kpi-revenue" class="text-lg sm:text-2xl font-black text-blue-700 font-mono mt-1 break-words">0 FCFA</p>
@@ -903,6 +903,96 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <span class="text-xs font-bold text-slate-400 uppercase">Références Produits</span>
             <p id="kpi-products-count" class="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-1">0</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-bold text-slate-400 uppercase">Devis B2B émis</span>
+            <p id="kpi-quotes-count" class="text-xl sm:text-2xl font-black text-indigo-600 font-mono mt-1">0</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-bold text-slate-400 uppercase">Alertes stock (≤ 3)</span>
+            <p id="kpi-low-stock-count" class="text-xl sm:text-2xl font-black text-emerald-600 font-mono mt-1">0</p>
+          </div>
+        </div>
+
+
+        <!-- VUE D'ENSEMBLE / TABLEAU DE BORD PROFESSIONNEL -->
+        <div id="admin-overview" class="space-y-6 print:hidden">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="bi bi-speedometer2 text-blue-700"></i> Vue d'ensemble
+              </h2>
+              <p class="text-xs text-slate-500">Activité commerciale, stock et interventions — en temps réel</p>
+            </div>
+            <button onclick="App.exportAdminData()" class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition">
+              <i class="bi bi-download"></i> Exporter les données (JSON)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Chiffre d'affaires -->
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <i class="bi bi-graph-up-arrow text-blue-700"></i> Chiffre d'affaires
+                  </h3>
+                  <p id="ov-revenue-total" class="text-xs font-mono font-bold text-blue-700 mt-0.5">—</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="ov-period-7" onclick="App.setOverviewPeriod(7)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 transition">7 j</button>
+                  <button id="ov-period-14" onclick="App.setOverviewPeriod(14)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 transition">14 j</button>
+                  <button id="ov-period-30" onclick="App.setOverviewPeriod(30)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 transition">30 j</button>
+                </div>
+              </div>
+              <div id="ov-revenue-chart"></div>
+            </div>
+
+            <!-- Commandes par statut (anneau) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 mb-4 flex items-center gap-2">
+                <i class="bi bi-pie-chart-fill text-blue-700"></i> Commandes par statut
+              </h3>
+              <div id="ov-orders-donut"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i class="bi bi-trophy-fill text-amber-500"></i> Top produits vendus
+              </h3>
+              <div id="ov-top-products" class="mt-4 space-y-3"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i class="bi bi-tools text-blue-700"></i> Tickets SAV par statut
+              </h3>
+              <div id="ov-tickets-stats" class="mt-4 space-y-3"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:col-span-2 xl:col-span-1">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill text-rose-500"></i> Alertes stock
+              </h3>
+              <div id="ov-low-stock" class="mt-3 space-y-1"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i class="bi bi-clock-history text-blue-700"></i> Dernières commandes
+              </h3>
+              <div id="ov-recent-orders" class="mt-2 divide-y divide-slate-100"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <i class="bi bi-clock-history text-amber-600"></i> Derniers tickets SAV
+              </h3>
+              <div id="ov-recent-tickets" class="mt-2 divide-y divide-slate-100"></div>
+            </div>
           </div>
         </div>
 
