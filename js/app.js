@@ -13,6 +13,8 @@ const App = {
   overviewDays: 14,
   clientTab: "orders",
   currentInvoiceOrderId: null,
+  chatGreeted: false,
+  chatQuickReplies: [],
 
   init() {
     this.bindEvents();
@@ -30,6 +32,7 @@ const App = {
     this.setupAdmin();
     this.updateClientMenu();
     if (Store.getCurrentClient()) Store.linkClientData(Store.getCurrentClient());
+    this.renderFaq("");
 
     // Enregistrement du Service Worker pour PWA
     if ("serviceWorker" in navigator) {
@@ -70,7 +73,7 @@ const App = {
     if (mobileMenu) mobileMenu.classList.add("hidden");
     document.getElementById("mobile-menu-btn")?.setAttribute("aria-expanded", "false");
 
-    const sections = ["home", "shop", "services", "b2b", "tracking", "client", "admin"];
+    const sections = ["home", "shop", "services", "b2b", "tracking", "client", "assistance", "admin"];
     const target = sections.includes(pageId) ? pageId : "home";
 
     // Espace client réservé aux utilisateurs connectés
@@ -114,6 +117,9 @@ const App = {
       this.renderClientSpace();
     } else if (target === "services") {
       this.prefillTicketForm();
+    } else if (target === "assistance") {
+      this.renderFaq(document.getElementById("faq-search")?.value || "");
+      this.prefillComplaintForm();
     }
   },
 
@@ -194,6 +200,7 @@ const App = {
       this.closeTicketModal();
       this.closeClientAuth();
       this.closeInvoiceModal();
+      this.closeChatbot();
       document.getElementById("order-success-modal")?.classList.add("hidden");
       this.updateScrollLock();
     });
@@ -208,7 +215,8 @@ const App = {
       "modal-proforma": () => this.closeProformaModal(),
       "admin-add-product-modal": () => this.closeAddProductModal(),
       "client-auth-modal": () => this.closeClientAuth(),
-      "invoice-modal": () => this.closeInvoiceModal()
+      "invoice-modal": () => this.closeInvoiceModal(),
+      "complaint-success-modal": () => this.closeComplaintModal()
     };
     Object.entries(backdropClosers).forEach(([id, close]) => {
       const el = document.getElementById(id);
@@ -230,7 +238,7 @@ const App = {
 
   // Verrouille le défilement de la page quand une modale est ouverte
   updateScrollLock() {
-    const modalIds = ["product-modal", "cart-drawer", "checkout-modal", "order-success-modal", "ticket-success-modal", "modal-proforma", "admin-add-product-modal", "client-auth-modal", "invoice-modal"];
+    const modalIds = ["product-modal", "cart-drawer", "checkout-modal", "order-success-modal", "ticket-success-modal", "modal-proforma", "admin-add-product-modal", "client-auth-modal", "invoice-modal", "complaint-success-modal"];
     const anyOpen = modalIds.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
@@ -1173,6 +1181,446 @@ Localisation : ${ticket.location}`;
     `;
   },
 
+  // === ASSISTANCE INTELLIGENTE (FAQ, CHATBOT, RÉCLAMATIONS) ===
+
+  // ----- FAQ informatique (accordéon + recherche) -----
+  renderFaq(filter = "") {
+    const box = document.getElementById("faq-list");
+    if (!box) return;
+    const term = Store.normalizeText(filter);
+    const waLink = `<a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent("Bonjour MN SERVICE TECH, j'ai besoin d'aide.")}" target="_blank" class="text-emerald-600 font-bold hover:underline">WhatsApp</a>`;
+    let html = "";
+    let globalIdx = 0;
+    let visibleCount = 0;
+    FAQ_DATA.forEach(cat => {
+      const items = cat.items.filter(item => !term || Store.normalizeText(item.q + " " + item.a).includes(term));
+      if (items.length === 0) return;
+      html += `<h4 class="font-black text-slate-900 mt-5 mb-2 flex items-center gap-2"><span aria-hidden="true">${cat.icon}</span> ${Store.escapeHtml(cat.category)}</h4><div class="space-y-2">`;
+      items.forEach(item => {
+        visibleCount++;
+        const answerHtml = Store.escapeHtml(item.a).split("{{WA}}").join(waLink);
+        html += `
+          <div class="border border-slate-200 rounded-2xl overflow-hidden">
+            <button type="button" onclick="App.toggleFaq(${globalIdx})" aria-expanded="false" class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-white hover:bg-slate-50 transition">
+              <span class="text-sm font-bold text-slate-800">${Store.escapeHtml(item.q)}</span>
+              <span id="faq-chevron-${globalIdx}" class="text-blue-600 font-black transition-transform flex-shrink-0" aria-hidden="true">▾</span>
+            </button>
+            <div id="faq-answer-${globalIdx}" class="hidden px-4 py-3 bg-slate-50 border-t border-slate-100 text-sm text-slate-600 leading-relaxed">${answerHtml}</div>
+          </div>`;
+        globalIdx++;
+      });
+      html += `</div>`;
+    });
+    if (visibleCount === 0) {
+      html = `
+        <div class="text-center py-8">
+          <p class="text-3xl mb-2" aria-hidden="true">🔎</p>
+          <p class="font-bold text-slate-800">Aucun résultat pour « ${Store.escapeHtml(filter)} »</p>
+          <p class="text-sm text-slate-500 mt-1">Essayez un autre mot-clé, ou demandez à l'assistant en bas à droite du site.</p>
+        </div>`;
+    }
+    box.innerHTML = html;
+  },
+
+  filterFaq(value) {
+    this.renderFaq(value || "");
+  },
+
+  toggleFaq(idx) {
+    const answer = document.getElementById(`faq-answer-${idx}`);
+    const chevron = document.getElementById(`faq-chevron-${idx}`);
+    if (!answer) return;
+    const isHidden = answer.classList.toggle("hidden");
+    if (chevron) chevron.style.transform = isHidden ? "" : "rotate(180deg)";
+    answer.previousElementSibling?.setAttribute("aria-expanded", String(!isHidden));
+  },
+
+  // ----- Chatbot automatique -----
+  toggleChatbot() {
+    const panel = document.getElementById("chat-panel");
+    if (!panel) return;
+    if (panel.classList.contains("hidden")) this.openChatbot();
+    else this.closeChatbot();
+  },
+
+  openChatbot() {
+    const panel = document.getElementById("chat-panel");
+    const fab = document.getElementById("chat-fab");
+    if (!panel) return;
+    panel.classList.remove("hidden");
+    panel.classList.add("flex", "flex-col");
+    if (fab) fab.classList.add("hidden");
+    const badge = document.getElementById("chat-fab-badge");
+    if (badge) badge.classList.add("hidden");
+    if (!this.chatGreeted) {
+      this.chatGreeted = true;
+      this.addChatBubble("bot", `Bonjour 👋 Bienvenue chez <strong>MN SERVICE TECH</strong> ! Je suis votre assistant automatique : je peux suivre votre commande ou votre réparation (donnez-moi le numéro, ex. <strong>MN-2026-1001</strong>), vous renseigner sur les livraisons, la garantie ou les paiements… ou chercher un produit pour vous. Que puis-je faire pour vous ?`);
+      this.setChatQuickReplies();
+    }
+    const input = document.getElementById("chat-input");
+    if (input) input.focus();
+    this.scrollChatToBottom();
+  },
+
+  closeChatbot() {
+    const panel = document.getElementById("chat-panel");
+    const fab = document.getElementById("chat-fab");
+    if (!panel) return;
+    panel.classList.add("hidden");
+    panel.classList.remove("flex", "flex-col");
+    if (fab) fab.classList.remove("hidden");
+  },
+
+  setChatQuickReplies() {
+    const box = document.getElementById("chat-quick-replies");
+    if (!box) return;
+    const replies = [
+      "📦 Suivre ma commande",
+      "🚚 Prix & délais de livraison",
+      "🔧 Réparer mon appareil",
+      "🛡️ Garantie",
+      "🧾 Devis proforma B2B",
+      "📞 Parler à un humain"
+    ];
+    this.chatQuickReplies = replies;
+    box.innerHTML = replies.map((label, i) => `
+      <button type="button" onclick="App.sendChatQuickReply(${i})" class="flex-shrink-0 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold hover:bg-blue-100 transition whitespace-nowrap">${Store.escapeHtml(label)}</button>`).join("");
+  },
+
+  sendChatQuickReply(index) {
+    const text = (this.chatQuickReplies || [])[index];
+    if (text) this.processChatMessage(text);
+  },
+
+  handleChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById("chat-input");
+    const text = input?.value.trim();
+    if (!text) return;
+    input.value = "";
+    this.processChatMessage(text);
+  },
+
+  addChatBubble(who, html) {
+    const box = document.getElementById("chat-messages");
+    if (!box) return null;
+    const isUser = who === "user";
+    const wrapper = document.createElement("div");
+    wrapper.className = `flex ${isUser ? "justify-end" : "justify-start"} animate-fade-in`;
+    wrapper.innerHTML = isUser
+      ? `<div class="max-w-[85%] bg-blue-700 text-white px-3.5 py-2.5 rounded-2xl rounded-br-md text-sm leading-relaxed">${html}</div>`
+      : `<div class="flex gap-2 max-w-[92%]"><span class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-sm flex-shrink-0" aria-hidden="true">🤖</span><div class="bg-white border border-slate-200 text-slate-800 px-3.5 py-2.5 rounded-2xl rounded-tl-md text-sm leading-relaxed shadow-sm">${html}</div></div>`;
+    box.appendChild(wrapper);
+    this.scrollChatToBottom();
+    return wrapper;
+  },
+
+  showChatTyping() {
+    const box = document.getElementById("chat-messages");
+    if (!box) return null;
+    const wrapper = document.createElement("div");
+    wrapper.className = "flex justify-start";
+    wrapper.innerHTML = `<div class="flex gap-2 items-center"><span class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-sm" aria-hidden="true">🤖</span><div class="bg-white border border-slate-200 px-4 py-3 rounded-2xl rounded-tl-md shadow-sm"><div class="chat-typing flex gap-1"><span></span><span></span><span></span></div></div></div>`;
+    box.appendChild(wrapper);
+    this.scrollChatToBottom();
+    return wrapper;
+  },
+
+  scrollChatToBottom() {
+    const box = document.getElementById("chat-messages");
+    if (box) box.scrollTop = box.scrollHeight;
+  },
+
+  processChatMessage(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return;
+    this.addChatBubble("user", Store.escapeHtml(text));
+    const typing = this.showChatTyping();
+    setTimeout(() => {
+      if (typing) typing.remove();
+      this.addChatBubble("bot", this.botAnswer(text));
+    }, 650);
+  },
+
+  chatGoView(viewId) {
+    this.closeChatbot();
+    if (window.location.hash !== `#${viewId}`) {
+      window.location.hash = viewId;
+    } else {
+      this.navigateTo(viewId);
+    }
+  },
+
+  chatGoComplaint() {
+    this.closeChatbot();
+    const goForm = () => {
+      document.getElementById("complaint-form-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    if (window.location.hash !== "#assistance") {
+      window.location.hash = "assistance";
+      setTimeout(goForm, 300);
+    } else {
+      this.navigateTo("assistance");
+      goForm();
+    }
+  },
+
+  chatShowProduct(productId) {
+    this.closeChatbot();
+    this.openProductModal(productId);
+  },
+
+  botAnswer(rawText) {
+    const text = String(rawText || "");
+    const n = Store.normalizeText(text);
+    const waBase = `https://wa.me/${COMPANY_INFO.whatsapp}`;
+    const waBtn = (label, msg) => `<a href="${waBase}?text=${encodeURIComponent(msg)}" target="_blank" class="inline-block mt-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition mr-1">${label}</a>`;
+    const actBtn = (label, fn) => `<button type="button" onclick="${fn}" class="inline-block mt-2 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition mr-1">${label}</button>`;
+
+    // 1) Référence de commande (MN-XXXX) ou de ticket (TKT-XXX)
+    const compact = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const refMatch = compact.match(/(MN|TKT)\d{4,}/);
+    if (refMatch) {
+      const ref = refMatch[0];
+      if (ref.startsWith("MN")) {
+        const orderStatusText = { NEW: "reçue, en attente de préparation", PROCESSING: "en cours de préparation en atelier", SHIPPED: "expédiée et en cours de livraison", DELIVERED: "livrée avec succès", CANCELLED: "annulée" };
+        const order = Store.getOrders().find(o => o.id.replace(/[^A-Z0-9]/gi, "").toUpperCase() === ref);
+        if (order) {
+          return `📦 Commande <strong>${Store.escapeHtml(order.id)}</strong> (du ${Store.formatDate(order.date)}) : <strong>${orderStatusText[order.orderStatus] || order.orderStatus}</strong>.<br>Montant total : <strong>${Store.formatFCFA(order.total)}</strong> — ${Store.escapeHtml(order.paymentMethod)} (${order.paymentStatus === "PAID" ? "payée" : "en attente de paiement"}).${actBtn("Voir le suivi détaillé", "App.chatGoView('tracking')")}`;
+        }
+        return `🔎 Je ne trouve pas la commande <strong>${Store.escapeHtml(ref)}</strong>. Vérifiez le numéro (format MN-2026-XXXX).${actBtn("Ouvrir le suivi", "App.chatGoView('tracking')")}`;
+      }
+      const ticketStatusText = { NEW: "enregistrée — nous vous rappellerons très vite", CONTACTED: "client contacté, rendez-vous fixé", IN_PROGRESS: "appareil en cours de réparation en atelier", COMPLETED: "terminée — votre appareil est prêt", CANCELLED: "annulée" };
+      const ticket = Store.getTickets().find(t => t.id.replace(/[^A-Z0-9]/gi, "").toUpperCase() === ref);
+      if (ticket) {
+        return `🔧 Ticket <strong>${Store.escapeHtml(ticket.id)}</strong> (${Store.escapeHtml(ticket.device)}) : <strong>${ticketStatusText[ticket.status] || ticket.status}</strong>.<br><span class="italic">« ${Store.escapeHtml(ticket.issue)} »</span>${waBtn("💬 Nouvelles au technicien", `Bonjour MN SERVICE TECH, je demande des nouvelles de mon ticket ${ticket.id}. Merci.`)}`;
+      }
+      return `🔎 Je ne trouve pas le ticket <strong>${Store.escapeHtml(ref)}</strong>. Vérifiez le numéro (format TKT-2026-XXX).`;
+    }
+
+    // 2) Réclamation
+    if (n.includes("reclam") || n.includes("plainte") || n.includes("mecontent") || n.includes("remboursement") || n.includes("insatisfait")) {
+      return `😔 Je suis désolé pour ce désagrément. Vous pouvez déposer une réclamation officielle : elle reçoit un numéro de suivi <strong>REC-2026-XXXX</strong> et un responsable vous rappelle sous 24h ouvrées.${actBtn("📩 Formulaire de réclamation", "App.chatGoComplaint()")}${waBtn("💬 Ou sur WhatsApp", "Bonjour MN SERVICE TECH, je souhaite déposer une réclamation.")}`;
+    }
+
+    // 3) Suivi générique (avec raccourci espace client si connecté)
+    if (n.includes("suivi") || n.includes("suivre ma commande") || n.includes("ou est ma commande") || n.includes("statut de ma commande")) {
+      const client = Store.getCurrentClient();
+      if (client) {
+        const mine = Store.getClientOrders(client.id);
+        if (mine.length > 0) {
+          const last = mine[0];
+          const shortStatus = { NEW: "reçue", PROCESSING: "en préparation", SHIPPED: "en livraison", DELIVERED: "livrée", CANCELLED: "annulée" };
+          const first = Store.escapeHtml((client.fullName || "Client").trim().split(/\s+/)[0]);
+          return `📦 Bonjour ${first} ! Votre dernière commande <strong>${Store.escapeHtml(last.id)}</strong> est : <strong>${shortStatus[last.orderStatus] || last.orderStatus}</strong>.${actBtn("Voir mes commandes", "App.chatGoView('client')")}`;
+        }
+      }
+      return `📦 Donnez-moi le numéro de votre commande (ex. <strong>MN-2026-1001</strong>) et je vous dis où elle en est. Vous pouvez aussi passer par la page Suivi Dossier.${actBtn("Ouvrir le suivi", "App.chatGoView('tracking')")}`;
+    }
+
+    // 4) Salutations
+    if (/(bonjour|bonsoir|salut|hello|coucou)/.test(n)) {
+      return `Bonjour 👋 Comment puis-je vous aider ? Suivi de commande, prix de livraison, garantie, réparation, devis proforma… Posez-moi votre question ou touchez un raccourci ci-dessous.`;
+    }
+
+    // 5) Livraison : prix & délais
+    if (n.includes("livraison") || n.includes("delai") || n.includes("expedition") || n.includes("livrer")) {
+      const fees = CITIES_SHIPPING.map(c => `• <strong>${Store.escapeHtml(c.name.split("(")[0].trim())}</strong> : ${Store.formatFCFA(c.fee)} — ${Store.escapeHtml(c.delay)}`).join("<br>");
+      return `🚚 Nos frais et délais de livraison :<br>${fees}<br>Le montant exact est calculé automatiquement dans le panier selon la ville choisie.`;
+    }
+
+    // 6) Garantie
+    if (n.includes("garantie")) {
+      return `🛡️ <strong>Produits neufs :</strong> 12 mois de garantie constructeur/atelier. <strong>Occasions reconditionnées :</strong> 6 mois de garantie atelier (matériel testé Grade A/B).<br>Pour faire jouer la garantie, ouvrez un dossier SAV avec votre numéro de commande.${actBtn("🔧 Ouvrir un dossier SAV", "App.chatGoView('services')")}`;
+    }
+
+    // 7) Dépannage rapide
+    if ((n.includes("ecran") && n.includes("noir")) || n.includes("ne s'allume") || n.includes("ne demarre")) {
+      return `🛠️ <strong>Écran noir à l'allumage — essayez ceci :</strong><br>1) Branchez le chargeur et attendez 15 min (batterie vide).<br>2) Débranchez les périphériques USB.<br>3) Maintenez le bouton power 10 secondes, puis rallumez.<br>Si le problème persiste, l'atelier diagnostique l'appareil sous 24h à 48h.${actBtn("🔧 Ouvrir un dossier SAV", "App.chatGoView('services')")}`;
+    }
+    if (n.includes("lent") || n.includes("virus") || n.includes("optimis")) {
+      return `🛠️ <strong>PC devenu lent :</strong> redémarrez complètement, libérez 10 % d'espace disque, mettez l'antivirus à jour et lancez un scan complet. Si ça ne suffit pas, le passage à un SSD ou un nettoyage logiciel en atelier règle la plupart des cas.${actBtn("🔧 Demander une optimisation", "App.chatGoView('services')")}`;
+    }
+    if (n.includes("imprimante") && (n.includes("imprime") || n.includes("panne") || n.includes("bloque") || n.includes("encre") || n.includes("papier"))) {
+      return `🖨️ <strong>Imprimante qui bloque :</strong> vérifiez le papier et l'encre/toner, retirez tout bourrage appareil éteint, redémarrez l'imprimante et l'ordinateur, puis lancez une impression test. Pour les bourrages répétés ou le réseau, l'atelier intervient sur Epson, Canon et HP.${actBtn("🔧 Ouvrir un dossier SAV", "App.chatGoView('services')")}`;
+    }
+
+    // 8) Réparation / SAV générique
+    if (n.includes("reparation") || n.includes("reparer") || n.includes("sav") || n.includes("panne") || n.includes("depannage")) {
+      return `🔧 Pour une réparation, ouvrez un dossier SAV en ligne : un technicien vous rappelle sous 2h ouvrées avec un devis indicatif (diagnostic PC : 10 000 FCFA, imprimante : 15 000 FCFA). Vous pourrez ensuite suivre l'avancement avec votre numéro TKT-2026-XXX.${actBtn("🔧 Ouvrir un dossier SAV", "App.chatGoView('services')")}${waBtn("💬 Décrire sur WhatsApp", "Bonjour MN SERVICE TECH, j'ai besoin d'une réparation.")}`;
+    }
+
+    // 9) Paiement
+    if (n.includes("paiement") || n.includes("payer") || n.includes("wave") || n.includes("orange money") || n.includes("momo") || n.includes("especes")) {
+      return `💳 Nous acceptons <strong>Wave, Orange Money, MTN MoMo</strong>, les <strong>espèces à la livraison</strong> et le <strong>virement bancaire</strong> pour les entreprises. Le paiement à la livraison est disponible dans la boutique.`;
+    }
+
+    // 10) B2B / proforma
+    if (n.includes("proforma") || n.includes("devis") || n.includes("entreprise") || n.includes("b2b") || n.includes("ecole") || n.includes("administration")) {
+      return `🏢 Pour les écoles, PME et administrations, notre générateur produit une <strong>facture proforma officielle A4</strong> en FCFA (montant en lettres) en quelques secondes, avec acompte de 50 % et solde à la livraison.${actBtn("🧾 Générer un devis proforma", "App.chatGoView('b2b')")}`;
+    }
+
+    // 11) Horaires / adresse / contact humain
+    if (n.includes("horaire") || n.includes("ouvert") || n.includes("adresse") || n.includes("situe") || n.includes("contact") || n.includes("appeler") || n.includes("humain") || n.includes("telephone")) {
+      return `📞 <strong>+225 05 46 42 88 48</strong> (appel & WhatsApp)<br>✉️ noelmagbi09@gmail.com<br>🕐 Lun – Sam : 08h00 – 18h30<br>📍 Yamoussoukro & Abidjan — livraison partout en Côte d'Ivoire.${waBtn("💬 Écrire à un humain", "Bonjour MN SERVICE TECH, je souhaite parler à quelqu'un.")}`;
+    }
+
+    // 12) Compte client
+    if (n.includes("compte") || n.includes("inscrire") || n.includes("inscription") || n.includes("connecter")) {
+      return `👤 L'<strong>Espace Client</strong> permet de créer un compte gratuit pour suivre commandes et réparations et télécharger vos factures PDF. Vos anciennes commandes passées avec le même numéro de téléphone sont rattachées automatiquement.${actBtn("👤 Accéder à l'espace client", "App.chatGoView('client')")}`;
+    }
+
+    // 13) Formation (à venir)
+    if (n.includes("formation")) {
+      return `🎓 Nos formations (Word, Excel, PowerPoint, maintenance, infographie, développement web) sont en cours de préparation. Pour être informé du lancement :${waBtn("💬 Être informé des formations", "Bonjour MN SERVICE TECH, je suis intéressé par vos formations.")}`;
+    }
+
+    // 14) Remerciement
+    if (n.includes("merci")) {
+      return `Avec plaisir ! 😊 Autre chose ? (suivi de commande, livraison, garantie, réparation…)`;
+    }
+
+    // 15) Recherche de produit dans le catalogue
+    const stopwords = ["prix", "combien", "coute", "coutent", "cherche", "recherche", "rechercher", "veux", "acheter", "bonjour", "merci", "svp", "vous", "avez", "quel", "quelle", "quels", "quelles", "est", "les", "des", "une", "sur", "pour", "avec", "mon", "ma", "mes"];
+    const terms = n.split(/[^a-z0-9]+/).filter(t => t.length > 2 && !stopwords.includes(t));
+    if (terms.length > 0) {
+      const matches = Store.getProducts().filter(p => {
+        const hay = Store.normalizeText(`${p.name} ${p.category} ${p.condition || ""}`);
+        return terms.every(t => hay.includes(t));
+      });
+      if (matches.length >= 1 && matches.length <= 4) {
+        const list = matches.map(p => `• <strong>${Store.escapeHtml(p.name)}</strong> — ${Store.formatFCFA(p.price)} <button type="button" onclick="App.chatShowProduct('${p.id}')" class="text-blue-700 font-bold hover:underline">Voir</button>`).join("<br>");
+        return `🔎 Voici ce que j'ai trouvé :<br>${list}`;
+      }
+      if (matches.length > 4) {
+        return `🔎 Plusieurs produits correspondent. Précisez votre recherche (marque, modèle, budget)… ou parcourez toute la boutique.${actBtn("🛍️ Voir la boutique", "App.chatGoView('shop')")}`;
+      }
+    }
+
+    // 16) Réponse par défaut
+    return `🤔 Je n'ai pas bien compris, mais je peux vous aider pour : le <strong>suivi</strong> (donnez votre numéro MN-2026-XXXX), les <strong>prix de livraison</strong>, la <strong>garantie</strong>, une <strong>réparation</strong>, un <strong>devis proforma</strong> ou la recherche d'un <strong>produit</strong> (ex. « HP EliteBook »).${waBtn("📞 Parler à un humain sur WhatsApp", "Bonjour MN SERVICE TECH, j'ai une question.")}`;
+  },
+
+  // ----- Réclamations -----
+  prefillComplaintForm() {
+    const client = Store.getCurrentClient();
+    if (!client) return;
+    const setIfEmpty = (id, value) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = value || "";
+    };
+    setIfEmpty("complaint-name", client.fullName);
+    setIfEmpty("complaint-phone", client.phone);
+    setIfEmpty("complaint-email", client.email);
+  },
+
+  handleComplaintSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById("complaint-name")?.value.trim();
+    const phone = document.getElementById("complaint-phone")?.value.trim();
+    const email = document.getElementById("complaint-email")?.value.trim();
+    const reference = document.getElementById("complaint-reference")?.value.trim();
+    const subject = document.getElementById("complaint-subject")?.value || "";
+    const message = document.getElementById("complaint-message")?.value.trim();
+
+    if (!name || !phone || !subject || !message) {
+      this.showToast("Veuillez renseigner tous les champs obligatoires.", "warning");
+      return;
+    }
+
+    const complaint = Store.createComplaint({
+      name, phone, email, reference, subject, message,
+      clientId: Store.getCurrentClient()?.id || ""
+    });
+    e.target.reset();
+    this.showComplaintConfirmation(complaint);
+  },
+
+  showComplaintConfirmation(complaint) {
+    const modal = document.getElementById("complaint-success-modal");
+    const content = document.getElementById("complaint-success-content");
+    if (!modal || !content) return;
+    const waMsg = `Bonjour MN SERVICE TECH, je viens de déposer la réclamation ${complaint.id} (${complaint.subject}). Merci de me recontacter.`;
+    content.innerHTML = `
+      <div class="text-center p-6 sm:p-8">
+        <div class="w-16 h-16 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-3xl mb-4" aria-hidden="true">📩</div>
+        <h3 class="text-xl font-black text-slate-900">Réclamation enregistrée</h3>
+        <p class="text-sm text-slate-500 mt-2">Votre numéro de suivi :</p>
+        <p class="font-mono font-black text-rose-600 text-lg mt-1">${Store.escapeHtml(complaint.id)}</p>
+        <p class="text-xs text-slate-500 mt-3">Un responsable vous rappellera au <strong>${Store.escapeHtml(complaint.phone)}</strong> sous 24h ouvrées.</p>
+        <div class="flex flex-col sm:flex-row gap-2 justify-center mt-6">
+          <a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">💬 Confirmer sur WhatsApp</a>
+          <button onclick="App.closeComplaintModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition">Fermer</button>
+        </div>
+      </div>`;
+    modal.classList.remove("hidden");
+    this.updateScrollLock();
+  },
+
+  closeComplaintModal() {
+    const modal = document.getElementById("complaint-success-modal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    this.updateScrollLock();
+  },
+
+  // Admin: Réclamations
+  renderAdminComplaints() {
+    const tbody = document.getElementById("admin-complaints-table-body");
+    const badge = document.getElementById("admin-complaints-badge");
+    const complaints = Store.getComplaints();
+    const newCount = complaints.filter(c => c.status === "NEW").length;
+    if (badge) {
+      badge.textContent = String(newCount);
+      badge.classList.toggle("hidden", newCount === 0);
+    }
+    if (!tbody) return;
+    if (complaints.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-sm text-slate-400">Aucune réclamation pour le moment 🎉</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = complaints.map(c => {
+      const waNum = Store.phoneKey(c.phone).length === 10
+        ? "225" + Store.phoneKey(c.phone)
+        : String(c.phone).replace(/[^0-9]/g, "");
+      return `
+      <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
+        <td class="p-3 font-mono font-bold text-rose-600">${Store.escapeHtml(c.id)}</td>
+        <td class="p-3">
+          <p class="font-bold text-slate-800">${Store.escapeHtml(c.name)}</p>
+          <p class="text-slate-500">${Store.escapeHtml(c.phone)}</p>
+          ${c.email ? `<p class="text-[10px] text-slate-400">${Store.escapeHtml(c.email)}</p>` : ""}
+        </td>
+        <td class="p-3">
+          <p class="font-semibold text-slate-900">${Store.escapeHtml(c.subject)}</p>
+          <p class="text-[11px] text-slate-500 italic">${Store.escapeHtml(c.message)}</p>
+        </td>
+        <td class="p-3 font-mono text-slate-600">${Store.escapeHtml(c.reference || "-")}</td>
+        <td class="p-3">
+          <select onchange="Store.updateComplaintStatus('${c.id}', this.value); App.renderAdminComplaints();" aria-label="Statut de la réclamation ${Store.escapeHtml(c.id)}" class="text-xs rounded-lg border-slate-300 py-1 font-semibold">
+            <option value="NEW" ${c.status === "NEW" ? "selected" : ""}>Nouveau</option>
+            <option value="IN_PROGRESS" ${c.status === "IN_PROGRESS" ? "selected" : ""}>En cours</option>
+            <option value="RESOLVED" ${c.status === "RESOLVED" ? "selected" : ""}>Résolu</option>
+            <option value="CANCELLED" ${c.status === "CANCELLED" ? "selected" : ""}>Annulé</option>
+          </select>
+        </td>
+        <td class="p-3 text-right">
+          <div class="flex items-center justify-end gap-2">
+            <a href="https://wa.me/${waNum}?text=${encodeURIComponent(`Bonjour ${c.name}, c'est MN SERVICE TECH au sujet de votre réclamation ${c.id} (${c.subject}).`)}" target="_blank" class="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded font-bold text-[11px] hover:bg-emerald-200">WhatsApp</a>
+            <button onclick="App.deleteAdminComplaint('${c.id}')" class="text-rose-600 hover:underline font-bold">Supprimer</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+  },
+
+  deleteAdminComplaint(id) {
+    if (!confirm(`Supprimer la réclamation ${id} ?`)) return;
+    Store.deleteComplaint(id);
+    this.renderAdminComplaints();
+    this.showToast("Réclamation supprimée.");
+  },
+
   // === ESPACE CLIENT (COMPTES, SUIVI & FACTURES) ===
 
   updateClientMenu() {
@@ -1860,6 +2308,7 @@ Localisation : ${ticket.location}`;
       this.renderAdminOrders();
       this.renderAdminTickets();
       this.renderAdminQuotes();
+      this.renderAdminComplaints();
       this.renderAdminOverview();
     } else {
       authBox.classList.remove("hidden");
@@ -1868,7 +2317,7 @@ Localisation : ${ticket.location}`;
   },
 
   setAdminTab(tabName) {
-    const tabs = ["products", "orders", "tickets", "quotes", "settings"];
+    const tabs = ["products", "orders", "tickets", "quotes", "complaints", "settings"];
     tabs.forEach(t => {
       const el = document.getElementById(`admin-tab-${t}`);
       const btn = document.getElementById(`btn-admin-tab-${t}`);
@@ -2395,7 +2844,8 @@ Localisation : ${ticket.location}`;
       products: Store.getProducts(),
       orders: Store.getOrders(),
       tickets: Store.getTickets(),
-      quotes: Store.getQuotes()
+      quotes: Store.getQuotes(),
+      complaints: Store.getComplaints()
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

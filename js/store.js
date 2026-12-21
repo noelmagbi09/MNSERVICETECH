@@ -14,6 +14,7 @@ const Store = {
     QUOTES: "mn_quotes_v1",
     CLIENTS: "mn_clients_v1",
     CLIENT_SESSION: "mn_client_session_v1",
+    COMPLAINTS: "mn_complaints_v1",
     ADMIN_AUTH: "mn_admin_auth_v1"
   },
 
@@ -137,6 +138,9 @@ const Store = {
     }
     if (!localStorage.getItem(this.KEYS.CLIENTS)) {
       localStorage.setItem(this.KEYS.CLIENTS, JSON.stringify([]));
+    }
+    if (!localStorage.getItem(this.KEYS.COMPLAINTS)) {
+      localStorage.setItem(this.KEYS.COMPLAINTS, JSON.stringify([]));
     }
   },
 
@@ -633,6 +637,55 @@ const Store = {
   getClientTickets(clientId) {
     if (!clientId) return [];
     return this.getTickets().filter(t => t.clientId === clientId);
+  },
+
+  // === RÉCLAMATIONS CLIENTS ===
+  getComplaints() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.COMPLAINTS)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveComplaints(complaints) {
+    localStorage.setItem(this.KEYS.COMPLAINTS, JSON.stringify(complaints));
+    window.dispatchEvent(new CustomEvent("complaints-updated"));
+  },
+
+  createComplaint(data) {
+    const complaints = this.getComplaints();
+    const complaint = {
+      id: this.uniqueId("REC", complaints.map(c => c.id)),
+      date: new Date().toISOString(),
+      name: String(data.name || "").trim(),
+      phone: String(data.phone || "").trim(),
+      email: String(data.email || "").trim(),
+      reference: String(data.reference || "").trim(),
+      subject: String(data.subject || "").trim(),
+      message: String(data.message || "").trim(),
+      status: "NEW", // NEW, IN_PROGRESS, RESOLVED, CANCELLED
+      clientId: data.clientId || ""
+    };
+    complaints.unshift(complaint);
+    this.saveComplaints(complaints);
+    return complaint;
+  },
+
+  updateComplaintStatus(id, status) {
+    const complaints = this.getComplaints();
+    const complaint = complaints.find(c => c.id === id);
+    if (complaint) {
+      complaint.status = status;
+      this.saveComplaints(complaints);
+      return complaint;
+    }
+    return null;
+  },
+
+  deleteComplaint(id) {
+    const complaints = this.getComplaints().filter(c => c.id !== id);
+    this.saveComplaints(complaints);
   },
 
   // === ADMIN AUTHENTICATION ===

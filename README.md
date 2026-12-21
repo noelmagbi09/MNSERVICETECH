@@ -88,6 +88,21 @@ L'application est **100% autonome** et ne nécessite **aucune installation de se
 
 ---
 
+## 🎧 Assistance intelligente
+
+Nouvelle page **« Assistance »** (menu principal) + **assistant virtuel toujours visible** (bouton robot en bas à droite, au-dessus du bouton WhatsApp) :
+
+* **🤖 Chatbot automatique** : répond instantanément aux questions fréquentes (livraison, garantie, paiements, proforma B2B, horaires) avec des réponses rapides en un clic ; accueille le visiteur dès la première ouverture.
+* **Suivi intelligent dans le chat** : donnez un numéro de commande (MN-2026-XXXX) ou de ticket (TKT-2026-XXX) et l'assistant répond avec le statut réel et le montant ; connecté à l'espace client, il affiche directement la dernière commande.
+* **Recherche produit par le chatbot** : « prix du HP EliteBook » → l'assistant trouve l'article dans le catalogue et ouvre sa fiche.
+* **Guides de dépannage rapide** dans le chat : écran noir, PC lent/virus, imprimante bloquée — avec bascule vers un dossier SAV en un clic.
+* **❓ FAQ informatique** : 21 questions réparties en 6 catégories (Commandes & Livraison, Paiements, Garanties & Retours, SAV & Réparations, Dépannage rapide, B2B) en accordéon dépliable, avec recherche instantanée par mot-clé.
+* **💬 Assistance WhatsApp** mise en avant : cartes dédiées sur la page Assistance, boutons d'action dans le chatbot (« Parler à un humain ») et confirmation WhatsApp après chaque réclamation — numéro centralisé via `COMPANY_INFO.whatsapp`.
+* **📩 Formulaire de réclamation** : nom, téléphone, email, référence commande/ticket, objet et message. Chaque réclamation reçoit un numéro de suivi **REC-2026-XXXX**, est stockée localement et apparaît dans le nouvel onglet admin **« Réclamations »** (badge des nouvelles demandes, statuts Nouveau/En cours/Résolu/Annulé, réponse WhatsApp en un clic, suppression) ; elle est aussi incluse dans l'export JSON de l'admin.
+* **🔧 Support technique** centralisé sur la page : raccourcis vers le dossier SAV, le suivi de dossier, l'espace client et l'appel direct.
+
+---
+
 ## 👤 Espace Client (comptes clients)
 
 Les visiteurs peuvent créer un compte (nom, email, téléphone, ville, adresse) et se connecter via **« Espace Client »** dans la navigation :
