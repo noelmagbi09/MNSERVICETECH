@@ -2,16 +2,51 @@
 <html lang="fr" class="scroll-smooth">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>MN SERVICE TECH | Matériel Informatique, Dépannage & Services B2B en Côte d'Ivoire</title>
   
   <!-- Meta SEO & OpenGraph -->
   <meta name="description" content="Vente d'ordinateurs neufs et reconditionnés garantis, imprimantes, licences logicielles et maintenance informatique pour particuliers et entreprises en Côte d'Ivoire. Yamoussoukro & Abidjan.">
   <meta name="theme-color" content="#0f52ba">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_CI">
+  <meta property="og:site_name" content="MN SERVICE TECH">
+  <meta property="og:title" content="MN SERVICE TECH | Matériel Informatique, Dépannage & Services B2B en Côte d'Ivoire">
+  <meta property="og:description" content="Ordinateurs neufs & reconditionnés garantis, imprimantes, licences officielles et maintenance B2B/B2C à Yamoussoukro, Abidjan et partout en Côte d'Ivoire.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=1200&auto=format&fit=crop&q=80">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MN SERVICE TECH — Informatique & Maintenance en Côte d'Ivoire">
+  <meta name="twitter:description" content="Vente de matériel informatique garanti, dépannage rapide et devis proforma B2B instantané. Paiement Wave, Orange Money, MTN MoMo.">
 
-  <!-- PWA Manifest -->
+  <!-- Données structurées (référencement local) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "MN SERVICE TECH",
+    "description": "Vente de matériel informatique neuf et reconditionné, maintenance et services B2B en Côte d'Ivoire.",
+    "telephone": "+2250546428848",
+    "email": "noelmagbi09@gmail.com",
+    "address": [
+      { "@type": "PostalAddress", "addressLocality": "Yamoussoukro", "addressCountry": "CI" },
+      { "@type": "PostalAddress", "addressLocality": "Abidjan", "addressCountry": "CI" }
+    ],
+    "openingHours": "Mo-Sa 08:00-18:30",
+    "priceRange": "15 000 - 800 000 FCFA",
+    "currenciesAccepted": "XOF",
+    "paymentAccepted": "Wave, Orange Money, MTN MoMo, Espèces"
+  }
+  </script>
+
+  <!-- PWA Manifest & Icônes locales -->
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="https://img.icons8.com/color/192/laptop--v1.png">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- Polices (chargées en parallèle, plus rapide que @import) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -80,15 +115,13 @@
         
         <!-- Logo & Titre -->
         <a href="#home" class="flex items-center gap-3 group">
-          <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white flex items-center justify-center font-black text-xl shadow-md group-hover:scale-105 transition">
-            MN
-          </div>
+          <img src="icons/logo-mark.svg" alt="Logo MN SERVICE TECH" class="w-10 h-10 sm:w-14 sm:h-14 flex-shrink-0 drop-shadow-sm transition group-hover:scale-105">
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-black text-xl text-slate-900 tracking-tight">MN SERVICE TECH</span>
-              <span class="bg-blue-100 text-blue-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase">CI</span>
+              <span class="font-black text-base sm:text-2xl leading-none tracking-tight text-slate-900 whitespace-nowrap">MN&nbsp;<span class="text-blue-700">SERVICE TECH</span></span>
+              <span class="hidden sm:inline-block bg-blue-100 text-blue-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase">CI</span>
             </div>
-            <p class="text-[11px] text-slate-500 font-medium">Informatique, Matériel & Maintenance B2B/B2C</p>
+            <p class="hidden sm:block text-[11px] text-slate-500 font-semibold tracking-[0.14em] mt-1.5">INFORMATIQUE • MATÉRIEL • MAINTENANCE B2B/B2C</p>
           </div>
         </a>
 
@@ -131,9 +164,13 @@
           </a>
 
           <!-- Menu Mobile Toggle -->
-          <button 
-            onclick="document.getElementById('mobile-nav-menu').classList.toggle('hidden')" 
+          <button
+            id="mobile-menu-btn"
+            onclick="App.toggleMobileMenu()"
             class="lg:hidden p-2 text-slate-700 hover:text-blue-700"
+            aria-label="Ouvrir le menu de navigation"
+            aria-expanded="false"
+            aria-controls="mobile-nav-menu"
           >
             <i class="bi bi-list text-2xl"></i>
           </button>
@@ -229,7 +266,7 @@
                 </div>
 
                 <div class="rounded-2xl overflow-hidden aspect-video mb-4 bg-slate-900">
-                  <img src="https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80" alt="Laptops MN SERVICE TECH" class="w-full h-full object-cover">
+                  <img src="https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80" alt="Laptops MN SERVICE TECH" class="w-full h-full object-cover" fetchpriority="high">
                 </div>
 
                 <div class="space-y-3">
@@ -311,6 +348,26 @@
         </div>
       </div>
 
+      <!-- OFFRES DU MOMENT (meilleures remises du catalogue) -->
+      <div class="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-0">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
+          <div>
+            <span class="text-xs font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1.5">
+              <i class="bi bi-lightning-charge-fill"></i> Offres du moment
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">Les meilleures remises, à saisir vite</h2>
+            <p class="text-sm text-slate-500 mt-1">Sélection automatique des articles les plus remisés du catalogue, stocks limités.</p>
+          </div>
+          <a href="#shop" class="text-sm font-bold text-blue-700 hover:text-blue-800 flex items-center gap-1">
+            Tout le catalogue <i class="bi bi-arrow-right"></i>
+          </a>
+        </div>
+
+        <div id="home-offers-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+          <!-- Rendu dynamique via App.renderHomeOffers() -->
+        </div>
+      </div>
+
       <!-- CATÉGORIES EN VEDETTE -->
       <div class="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
@@ -323,9 +380,9 @@
           </a>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           
-          <div onclick="App.currentCategory='laptop-used'; window.location.hash='#shop';" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
+          <div onclick="App.goToCategory('laptop-used')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
               <i class="bi bi-laptop"></i>
             </div>
@@ -333,7 +390,7 @@
             <p class="text-[11px] text-slate-500 mt-1">Grade A & B certifiés</p>
           </div>
 
-          <div onclick="App.currentCategory='laptop-new'; window.location.hash='#shop';" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
+          <div onclick="App.goToCategory('laptop-new')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
               <i class="bi bi-box-seam"></i>
             </div>
@@ -341,7 +398,7 @@
             <p class="text-[11px] text-slate-500 mt-1">Garantie constructeur</p>
           </div>
 
-          <div onclick="App.currentCategory='peripherals'; window.location.hash='#shop';" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
+          <div onclick="App.goToCategory('peripherals')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
               <i class="bi bi-printer"></i>
             </div>
@@ -349,7 +406,7 @@
             <p class="text-[11px] text-slate-500 mt-1">Epson, HP, Canon</p>
           </div>
 
-          <div onclick="App.currentCategory='software'; window.location.hash='#shop';" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
+          <div onclick="App.goToCategory('software')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
               <i class="bi bi-shield-check"></i>
             </div>
@@ -357,12 +414,20 @@
             <p class="text-[11px] text-slate-500 mt-1">Office 2021, Windows, Antivirus</p>
           </div>
 
-          <div onclick="App.currentCategory='accessories'; window.location.hash='#shop';" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group col-span-2 sm:col-span-1">
+          <div onclick="App.goToCategory('accessories')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
               <i class="bi bi-plug"></i>
             </div>
             <h3 class="font-bold text-sm text-slate-900">Onduleurs & Réseaux</h3>
             <p class="text-[11px] text-slate-500 mt-1">APC, Routeurs, Câbles</p>
+          </div>
+
+          <div onclick="App.goToCategory('desktop')" class="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-500 hover:shadow-md cursor-pointer transition text-center group">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center text-2xl mb-3 group-hover:scale-110 transition">
+              <i class="bi bi-pc-display-horizontal"></i>
+            </div>
+            <h3 class="font-bold text-sm text-slate-900">Unités Centrales</h3>
+            <p class="text-[11px] text-slate-500 mt-1">PC Bureau & Gaming, toutes marques</p>
           </div>
 
         </div>
@@ -477,7 +542,7 @@
       </div>
 
       <!-- Grille des Produits -->
-      <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div id="products-grid" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
         <!-- Injecté via App.renderProducts() -->
       </div>
 
@@ -520,17 +585,17 @@
             
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Votre Nom & Prénoms *</label>
-              <input type="text" id="ticket-name" required placeholder="Ex: M. Kouamé" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              <input type="text" id="ticket-name" required autocomplete="name" placeholder="Ex: M. Kouamé" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
             </div>
 
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Numéro WhatsApp / Téléphone *</label>
-              <input type="tel" id="ticket-phone" required placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              <input type="tel" id="ticket-phone" required autocomplete="tel" inputmode="tel" placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
             </div>
 
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email (Optionnel)</label>
-              <input type="email" id="ticket-email" placeholder="contact@domaine.ci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              <input type="email" id="ticket-email" autocomplete="email" inputmode="email" placeholder="contact@domaine.ci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
             </div>
 
             <div>
@@ -540,6 +605,7 @@
                 <option value="PRINTER">Dépannage Imprimante / Copieur (Bourrage, Tête d'encre)</option>
                 <option value="NETWORK">Réseau Local & Wi-Fi / Câblage</option>
                 <option value="SOFTWARE">Réinstallation Système, Virus & Sauvegarde données</option>
+                <option value="CONTRACT">Contrat de Maintenance / Audit de Parc Informatique</option>
               </select>
             </div>
 
@@ -616,7 +682,7 @@
 
               <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Téléphone / WhatsApp *</label>
-                <input type="tel" id="quote-phone" required placeholder="+225 07 ..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+                <input type="tel" id="quote-phone" required autocomplete="tel" inputmode="tel" placeholder="+225 07 ..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
               </div>
 
               <div>
@@ -810,7 +876,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <p class="text-xs text-slate-500">Pilotage du catalogue, des livraisons et des prestations techniques</p>
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <button onclick="App.openAddProductModal()" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold text-xs shadow flex items-center gap-1.5 transition">
               <i class="bi bi-plus-lg"></i> Nouveau Produit
             </button>
@@ -824,7 +890,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <span class="text-xs font-bold text-slate-400 uppercase">Chiffre d'affaires Ventes</span>
-            <p id="kpi-revenue" class="text-xl sm:text-2xl font-black text-blue-700 font-mono mt-1">0 FCFA</p>
+            <p id="kpi-revenue" class="text-lg sm:text-2xl font-black text-blue-700 font-mono mt-1 break-words">0 FCFA</p>
           </div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <span class="text-xs font-bold text-slate-400 uppercase">Commandes Passées</span>
@@ -866,7 +932,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <button onclick="App.openAddProductModal()" class="text-xs text-blue-700 font-bold hover:underline">+ Ajouter</button>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[700px] text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b">
                   <th class="p-3">Produit & Catégorie</th>
@@ -887,7 +953,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <h3 class="font-bold text-sm text-slate-900">Historique des Commandes</h3>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[700px] text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b">
                   <th class="p-3">N° Commande</th>
@@ -908,7 +974,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <h3 class="font-bold text-sm text-slate-900">Dossiers de Maintenance & Réparation</h3>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[700px] text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b">
                   <th class="p-3">N° Ticket</th>
@@ -929,7 +995,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <h3 class="font-bold text-sm text-slate-900">Factures Proforma Émises</h3>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[700px] text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b">
                   <th class="p-3">N° Devis</th>
@@ -975,9 +1041,9 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
         
         <!-- Info Entreprise -->
         <div class="space-y-3">
-          <div class="flex items-center gap-2 text-white">
-            <div class="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center font-black text-sm">MN</div>
-            <span class="font-black text-base tracking-tight">MN SERVICE TECH</span>
+          <div class="flex items-center gap-2.5 text-white">
+            <img src="icons/logo-mark.svg" alt="Logo MN SERVICE TECH" class="w-10 h-10 flex-shrink-0">
+            <span class="font-black text-lg tracking-tight">MN <span class="text-blue-400">SERVICE TECH</span></span>
           </div>
           <p class="text-slate-400 text-xs leading-relaxed">
             Votre spécialiste informatique en Côte d'Ivoire. Vente de matériel neuf & reconditionné, maintenance de parcs et sous-traitance B2B.
@@ -1047,7 +1113,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
   <!-- MODAL 1 : FICHE PRODUIT DÉTAILLÉE -->
   <!-- ======================================================= -->
   <div id="product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
-    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative animate-fade-in" id="product-modal-content">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90dvh] overflow-y-auto shadow-2xl relative animate-fade-in" id="product-modal-content">
       <!-- Rendu via App.openProductModal() -->
     </div>
   </div>
@@ -1065,7 +1131,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
           <i class="bi bi-bag-check-fill text-blue-700 text-xl"></i>
           <h3 class="font-black text-slate-900 text-base">Votre Panier</h3>
         </div>
-        <button onclick="App.closeCartDrawer()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+        <button onclick="App.closeCartDrawer()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Fermer le panier">&times;</button>
       </div>
 
       <!-- Liste des Articles du Panier -->
@@ -1118,26 +1184,26 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
   <!-- MODAL 3 : TUNNEL DE COMMANDE (CHECKOUT) -->
   <!-- ======================================================= -->
   <div id="checkout-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
-    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl p-6 sm:p-8 animate-fade-in">
+    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[92dvh] overflow-y-auto shadow-2xl p-6 sm:p-8 animate-fade-in">
       
       <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-100">
         <div>
           <h3 class="text-xl font-black text-slate-900">Finaliser votre commande</h3>
           <p class="text-xs text-slate-500">Renseignez vos coordonnées de livraison</p>
         </div>
-        <button onclick="App.closeCheckoutModal()" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+        <button onclick="App.closeCheckoutModal()" class="text-slate-400 hover:text-slate-600 text-2xl" aria-label="Fermer">&times;</button>
       </div>
 
       <form onsubmit="App.handleCheckoutSubmit(event)" class="space-y-4">
         
         <div>
           <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom complet *</label>
-          <input type="text" id="checkout-name" required placeholder="Ex: Kouassi Paul" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+          <input type="text" id="checkout-name" required autocomplete="name" placeholder="Ex: Kouassi Paul" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
         </div>
 
         <div>
           <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Téléphone de livraison (WhatsApp) *</label>
-          <input type="tel" id="checkout-phone" required placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+          <input type="tel" id="checkout-phone" required autocomplete="tel" inputmode="tel" placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
         </div>
 
         <div>
@@ -1218,13 +1284,23 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
 
 
   <!-- ======================================================= -->
+  <!-- MODAL 4b : SUCCÈS TICKET SAV -->
+  <!-- ======================================================= -->
+  <div id="ticket-success-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl animate-fade-in" id="ticket-success-content">
+      <!-- Rendu via App.showTicketConfirmation() -->
+    </div>
+  </div>
+
+
+  <!-- ======================================================= -->
   <!-- MODAL 5 : FACTURE PROFORMA IMPRIMABLE A4 -->
   <!-- ======================================================= -->
   <div id="modal-proforma" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 modal-backdrop overflow-y-auto">
-    <div class="relative bg-white rounded-2xl max-w-4xl w-full max-h-[96vh] overflow-y-auto shadow-2xl p-4 sm:p-6 print:p-0 print:shadow-none print:max-w-none">
+    <div class="relative bg-white rounded-2xl max-w-4xl w-full max-h-[96dvh] overflow-y-auto shadow-2xl p-4 sm:p-6 print:p-0 print:shadow-none print:max-w-none">
       <div class="flex justify-between items-center pb-3 border-b mb-4 print:hidden">
         <span class="text-xs font-bold text-blue-700 uppercase">Facture Proforma Officielle</span>
-        <button onclick="App.closeProformaModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+        <button onclick="App.closeProformaModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Fermer la proforma">&times;</button>
       </div>
 
       <div id="proforma-view-container">
@@ -1238,9 +1314,9 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
   <!-- MODAL 6 : AJOUT PRODUIT PAR L'ADMIN -->
   <!-- ======================================================= -->
   <div id="admin-add-product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 animate-fade-in">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl p-6 animate-fade-in">
       <div class="flex justify-between items-center mb-4 pb-3 border-b">
-        <h3 class="font-black text-slate-900 text-base">Ajouter un produit au catalogue</h3>
+        <h3 id="admin-product-modal-title" class="font-black text-slate-900 text-base">Ajouter un produit au catalogue</h3>
         <button onclick="App.closeAddProductModal()" class="text-slate-400 text-xl">&times;</button>
       </div>
 
@@ -1256,6 +1332,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <select id="admin-p-category" class="w-full px-3 py-2 rounded-lg border text-sm bg-white">
               <option value="laptop-used">Ordinateur d'Occasion</option>
               <option value="laptop-new">Ordinateur Neuf</option>
+              <option value="desktop">Unité Centrale / PC Bureau</option>
               <option value="peripherals">Imprimante & Périphérique</option>
               <option value="software">Logiciel & Licence</option>
               <option value="accessories">Accessoires & Réseau</option>
@@ -1276,6 +1353,11 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <label class="block text-xs font-bold text-slate-700 mb-1">Quantité en stock</label>
             <input type="number" id="admin-p-stock" value="5" class="w-full px-3 py-2 rounded-lg border text-sm font-mono">
           </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Ancien prix en FCFA (promotion, optionnel)</label>
+          <input type="number" id="admin-p-oldprice" placeholder="Ex: 195000 (laisser vide si aucune promo)" class="w-full px-3 py-2 rounded-lg border text-sm font-mono">
         </div>
 
         <div>

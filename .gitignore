@@ -1,0 +1,8 @@
+# Fichiers système / éditeur
+.DS_Store
+Thumbs.db
+*.log
+
+# Dépendances et builds (si ajout ultérieur d'outils)
+node_modules/
+dist/

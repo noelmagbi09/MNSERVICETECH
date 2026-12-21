@@ -9,11 +9,18 @@ const App = {
   searchQuery: "",
   selectedShippingFee: 1500,
   selectedShippingCity: "Abidjan (Cocody, Plateau, Marcory, Treichville)",
+  editingProductId: null,
 
   init() {
     this.bindEvents();
+
+    // Numéro WhatsApp centralisé (js/data.js) : aligner les liens statiques de la page
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(link => {
+      link.href = link.href.replace(/wa\.me\/\d+/, `wa.me/${COMPANY_INFO.whatsapp}`);
+    });
     this.updateCartBadge();
     this.renderProducts();
+    this.renderHomeOffers();
     this.renderServices();
     this.renderShippingOptions();
     this.setupRouter();
@@ -36,7 +43,28 @@ const App = {
     handleRoute();
   },
 
+  toggleMobileMenu() {
+    const menu = document.getElementById("mobile-nav-menu");
+    const btn = document.getElementById("mobile-menu-btn");
+    if (!menu) return;
+    const isHidden = menu.classList.toggle("hidden");
+    if (btn) btn.setAttribute("aria-expanded", String(!isHidden));
+  },
+
+  goToCategory(catId) {
+    this.setCategory(catId);
+    if (window.location.hash !== "#shop") {
+      window.location.hash = "#shop";
+    } else {
+      this.navigateTo("shop");
+    }
+  },
+
   navigateTo(pageId) {
+    const mobileMenu = document.getElementById("mobile-nav-menu");
+    if (mobileMenu) mobileMenu.classList.add("hidden");
+    document.getElementById("mobile-menu-btn")?.setAttribute("aria-expanded", "false");
+
     const sections = ["home", "shop", "services", "b2b", "tracking", "admin"];
     const target = sections.includes(pageId) ? pageId : "home";
 
@@ -84,6 +112,7 @@ const App = {
 
     window.addEventListener("products-updated", () => {
       this.renderProducts();
+      this.renderHomeOffers();
       if (window.location.hash === "#admin") {
         this.renderAdminProducts();
       }
@@ -138,6 +167,56 @@ const App = {
         this.renderProducts();
       });
     }
+
+    // Touche Échap : fermer les modales / tiroirs ouverts
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      this.closeProductModal();
+      this.closeCartDrawer();
+      this.closeCheckoutModal();
+      this.closeProformaModal();
+      this.closeAddProductModal();
+      this.closeTicketModal();
+      document.getElementById("order-success-modal")?.classList.add("hidden");
+      this.updateScrollLock();
+    });
+
+    // Clic sur le fond assombri : fermer la modale concernée
+    const backdropClosers = {
+      "product-modal": () => this.closeProductModal(),
+      "cart-drawer": () => this.closeCartDrawer(),
+      "checkout-modal": () => this.closeCheckoutModal(),
+      "order-success-modal": () => document.getElementById("order-success-modal")?.classList.add("hidden"),
+      "ticket-success-modal": () => this.closeTicketModal(),
+      "modal-proforma": () => this.closeProformaModal(),
+      "admin-add-product-modal": () => this.closeAddProductModal()
+    };
+    Object.entries(backdropClosers).forEach(([id, close]) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("click", (e) => {
+          if (e.target === el) { close(); this.updateScrollLock(); }
+        });
+      }
+    });
+
+    // Suivi : lancer la recherche avec la touche Entrée
+    const trackingInput = document.getElementById("tracking-input");
+    if (trackingInput) {
+      trackingInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") this.searchTracking();
+      });
+    }
+  },
+
+  // Verrouille le défilement de la page quand une modale est ouverte
+  updateScrollLock() {
+    const modalIds = ["product-modal", "cart-drawer", "checkout-modal", "order-success-modal", "ticket-success-modal", "modal-proforma", "admin-add-product-modal"];
+    const anyOpen = modalIds.some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains("hidden");
+    });
+    document.body.classList.toggle("overflow-hidden", anyOpen);
   },
 
   // === NOTIFICATIONS TOAST ===
@@ -152,7 +231,7 @@ const App = {
       : `<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
 
     toast.className = `toast flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold animate-fade-in ${bgClass}`;
-    toast.innerHTML = `${icon} <span>${message}</span>`;
+    toast.innerHTML = `${icon} <span>${Store.escapeHtml(message)}</span>`;
 
     container.appendChild(toast);
 
@@ -179,7 +258,7 @@ const App = {
     // Filtre état
     if (this.currentCondition !== "all") {
       products = products.filter(p => {
-        if (this.currentCondition === "new") return p.category === "laptop-new" || p.condition?.includes("Neuf");
+        if (this.currentCondition === "new") return p.category === "laptop-new" || (p.condition?.includes("Neuf") && !p.condition?.includes("Occasion"));
         if (this.currentCondition === "used") return p.category === "laptop-used" || p.condition?.includes("Occasion");
         if (this.currentCondition === "software") return p.category === "software";
         return true;
@@ -189,11 +268,12 @@ const App = {
     // Filtre budget
     products = products.filter(p => p.price <= maxPrice);
 
-    // Filtre recherche
+    // Filtre recherche (insensible à la casse et aux accents, par mots-clés)
     if (this.searchQuery) {
+      const terms = Store.normalizeText(this.searchQuery).split(/\s+/).filter(Boolean);
       products = products.filter(p => {
-        const text = `${p.name} ${p.description || ""} ${JSON.stringify(p.specs || "")}`.toLowerCase();
-        return text.includes(this.searchQuery);
+        const text = Store.normalizeText(`${p.name} ${p.description || ""} ${this.getCategoryName(p.category)} ${JSON.stringify(p.specs || {})}`);
+        return terms.every(term => text.includes(term));
       });
     }
 
@@ -227,97 +307,102 @@ const App = {
       return;
     }
 
-    grid.innerHTML = products.map(prod => {
-      const discount = prod.oldPrice ? Math.round(((prod.oldPrice - prod.price) / prod.oldPrice) * 100) : 0;
-      const inStock = prod.stock > 0;
-      const stockBadge = inStock 
-        ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>En Stock (${prod.stock})</span>`
-        : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Rupture</span>`;
+    grid.innerHTML = products.map(prod => this.productCardHTML(prod)).join("");
+  },
 
-      return `
-        <div class="bg-white rounded-2xl border border-slate-200/80 hover:border-blue-400 hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden group">
-          
-          <!-- Image & Badges -->
-          <div class="relative bg-slate-50 aspect-video sm:aspect-square overflow-hidden cursor-pointer" onclick="App.openProductModal('${prod.id}')">
-            <img 
-              src="${prod.image}" 
-              alt="${prod.name}" 
-              loading="lazy"
-              class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-              onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'"
-            />
-            
-            <div class="absolute top-3 left-3 flex flex-col gap-1 items-start">
-              ${prod.badge ? `<span class="bg-blue-600 text-white font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm">${prod.badge}</span>` : ""}
-              ${discount > 0 ? `<span class="bg-rose-500 text-white font-bold text-[11px] px-2 py-0.5 rounded-md shadow-sm">-${discount}%</span>` : ""}
-            </div>
+  // Carte produit réutilisable (boutique + offres de l'accueil)
+  productCardHTML(prod) {
+    const esc = (v) => Store.escapeHtml(v);
+    const discount = prod.oldPrice ? Math.round(((prod.oldPrice - prod.price) / prod.oldPrice) * 100) : 0;
+    const inStock = prod.stock > 0;
+    const stockBadge = inStock
+      ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>En Stock (${prod.stock})</span>`
+      : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Rupture</span>`;
 
-            <div class="absolute bottom-3 left-3">
-              <span class="text-xs bg-slate-900/80 backdrop-blur text-white px-2.5 py-1 rounded-md font-medium">
-                ${prod.condition || "Garanti"}
-              </span>
-            </div>
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200/80 hover:border-blue-400 hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden group">
+        <div class="relative bg-slate-50 aspect-video sm:aspect-square overflow-hidden cursor-pointer" onclick="App.openProductModal('${prod.id}')">
+          <img
+            src="${esc(prod.image)}"
+            alt="${esc(prod.name)}"
+            loading="lazy"
+            class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+            onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'"
+          />
+          <div class="absolute top-3 left-3 flex flex-col gap-1 items-start">
+            ${prod.badge ? `<span class="bg-blue-600 text-white font-bold text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm">${esc(prod.badge)}</span>` : ""}
+            ${discount > 0 ? `<span class="bg-rose-500 text-white font-bold text-[11px] px-2 py-0.5 rounded-md shadow-sm">-${discount}%</span>` : ""}
           </div>
-
-          <!-- Contenu -->
-          <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold uppercase text-blue-700 tracking-wider">
-                  ${this.getCategoryName(prod.category)}
-                </span>
-                ${stockBadge}
-              </div>
-
-              <h3 
-                class="font-bold text-slate-900 text-base line-clamp-2 hover:text-blue-600 cursor-pointer transition"
-                onclick="App.openProductModal('${prod.id}')"
-              >
-                ${prod.name}
-              </h3>
-
-              <!-- Spécifications clés rapides -->
-              <div class="mt-2.5 space-y-1 text-xs text-slate-600">
-                ${prod.specs?.processor ? `<p class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg><span class="truncate">${prod.specs.processor}</span></p>` : ""}
-                ${prod.specs?.ram ? `<p class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10m4-10v10m4-10v10m4-10v10m4-10v10"></path></svg><span>${prod.specs.ram} • ${prod.specs.storage || ""}</span></p>` : ""}
-                ${prod.warranty ? `<p class="text-emerald-600 font-semibold text-[11px]">🛡️ ${prod.warranty}</p>` : ""}
-              </div>
-            </div>
-
-            <!-- Prix & Boutons d'action -->
-            <div class="mt-4 pt-3 border-t border-slate-100">
-              <div class="flex items-baseline gap-2 mb-3">
-                <span class="text-xl font-black text-slate-900 font-mono tracking-tight">
-                  ${Store.formatFCFA(prod.price)}
-                </span>
-                ${prod.oldPrice ? `<span class="text-xs text-slate-400 line-through font-mono">${Store.formatFCFA(prod.oldPrice)}</span>` : ""}
-              </div>
-
-              <div class="grid grid-cols-2 gap-2">
-                <button 
-                  onclick="App.addToCartAndNotify('${prod.id}')"
-                  ${!inStock ? "disabled" : ""}
-                  class="w-full py-2.5 px-3 bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                  Panier
-                </button>
-
-                <a 
-                  href="https://wa.me/2250546428848?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je souhaite commander : ${prod.name} au prix de ${Store.formatFCFA(prod.price)}. Est-il disponible ?`)}" 
-                  target="_blank"
-                  class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
-                >
-                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-                  WhatsApp
-                </a>
-              </div>
-            </div>
-
+          <div class="absolute bottom-3 left-3">
+            <span class="text-[11px] sm:text-xs bg-slate-900/80 backdrop-blur text-white px-2.5 py-1 rounded-md font-medium">
+              ${esc(prod.condition || "Garanti")}
+            </span>
           </div>
         </div>
-      `;
-    }).join("");
+        <div class="p-3 sm:p-5 flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
+              <span class="text-xs font-semibold uppercase text-blue-700 tracking-wider">
+                ${esc(this.getCategoryName(prod.category))}
+              </span>
+              ${stockBadge}
+            </div>
+            <h3
+              class="font-bold text-slate-900 text-sm sm:text-base line-clamp-2 hover:text-blue-600 cursor-pointer transition"
+              onclick="App.openProductModal('${prod.id}')"
+            >
+              ${esc(prod.name)}
+            </h3>
+            <div class="mt-2.5 space-y-1 text-xs text-slate-600">
+              ${prod.specs?.processor ? `<p class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg><span class="truncate">${esc(prod.specs.processor)}</span></p>` : ""}
+              ${prod.specs?.ram ? `<p class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10m4-10v10m4-10v10m4-10v10m4-10v10"></path></svg><span class="min-w-0 truncate">${esc(prod.specs.ram)} • ${esc(prod.specs.storage || "")}</span></p>` : ""}
+              ${prod.warranty ? `<p class="text-emerald-600 font-semibold text-[11px]">🛡️ ${esc(prod.warranty)}</p>` : ""}
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <div class="flex items-baseline gap-2 mb-3">
+              <span class="text-base sm:text-xl font-black text-slate-900 font-mono tracking-tight">
+                ${Store.formatFCFA(prod.price)}
+              </span>
+              ${prod.oldPrice ? `<span class="text-xs text-slate-400 line-through font-mono">${Store.formatFCFA(prod.oldPrice)}</span>` : ""}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                onclick="App.addToCartAndNotify('${prod.id}')"
+                ${!inStock ? "disabled" : ""}
+                class="w-full py-2.5 px-3 bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                Panier
+              </button>
+              <a
+                href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je souhaite commander : ${prod.name} au prix de ${Store.formatFCFA(prod.price)}. Est-il disponible ?`)}"
+                target="_blank"
+                class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  // Offres du moment sur la page d'accueil : plus fortes remises en stock
+  renderHomeOffers() {
+    const grid = document.getElementById("home-offers-grid");
+    if (!grid) return;
+
+    const offers = Store.getProducts()
+      .filter(p => p.stock > 0 && p.oldPrice > p.price)
+      .sort((a, b) => ((b.oldPrice - b.price) / b.oldPrice) - ((a.oldPrice - a.price) / a.oldPrice))
+      .slice(0, 4);
+
+    grid.innerHTML = offers.length
+      ? offers.map(prod => this.productCardHTML(prod)).join("")
+      : `<p class="col-span-full text-sm text-slate-500 text-center py-8 bg-white rounded-2xl border border-dashed border-slate-200">Aucune promotion en cours pour le moment. <a href="#shop" class="text-blue-700 font-bold hover:underline">Voir tout le catalogue</a></p>`;
   },
 
   renderCategoryPills() {
@@ -382,26 +467,27 @@ const App = {
 
     const specsRows = product.specs ? Object.entries(product.specs).map(([key, val]) => `
       <div class="flex justify-between py-2 border-b border-slate-100 text-xs">
-        <span class="text-slate-500 uppercase font-semibold capitalize">${key.replace("_", " ")}</span>
-        <span class="text-slate-900 font-medium text-right max-w-[65%]">${val}</span>
+        <span class="text-slate-500 uppercase font-semibold capitalize">${Store.escapeHtml(key.replace("_", " "))}</span>
+        <span class="text-slate-900 font-medium text-right max-w-[65%]">${Store.escapeHtml(val)}</span>
       </div>
     `).join("") : "";
 
     content.innerHTML = `
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 p-4 sm:p-6">
         
         <!-- Image & Galerie -->
         <div class="bg-slate-50 rounded-2xl p-4 flex flex-col justify-center items-center">
           <img 
-            src="${product.image}" 
-            alt="${product.name}" 
+            src="${Store.escapeHtml(product.image)}" 
+            alt="${Store.escapeHtml(product.name)}" 
             class="max-h-80 w-auto object-contain rounded-xl shadow-sm"
+            onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'"
           />
           <div class="mt-4 flex gap-2 w-full justify-center">
             <span class="text-xs bg-blue-100 text-blue-800 font-bold px-3 py-1 rounded-full">
-              ${product.condition || "Garanti"}
+              ${Store.escapeHtml(product.condition || "Garanti")}
             </span>
-            ${product.warranty ? `<span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-full">🛡️ ${product.warranty}</span>` : ""}
+            ${product.warranty ? `<span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-full">🛡️ ${Store.escapeHtml(product.warranty)}</span>` : ""}
           </div>
         </div>
 
@@ -410,17 +496,17 @@ const App = {
           <div>
             <div class="flex justify-between items-start">
               <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">${this.getCategoryName(product.category)}</span>
-              <button onclick="App.closeProductModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-light">&times;</button>
+              <button onclick="App.closeProductModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-light" aria-label="Fermer">&times;</button>
             </div>
 
-            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-2">${product.name}</h2>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-2">${Store.escapeHtml(product.name)}</h2>
             
             <div class="flex items-baseline gap-3 my-3">
               <span class="text-2xl sm:text-3xl font-black text-blue-700 font-mono">${Store.formatFCFA(product.price)}</span>
               ${product.oldPrice ? `<span class="text-sm text-slate-400 line-through font-mono">${Store.formatFCFA(product.oldPrice)}</span>` : ""}
             </div>
 
-            <p class="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4">${product.description || ""}</p>
+            <p class="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4">${Store.escapeHtml(product.description || "")}</p>
 
             <!-- Spécifications -->
             <div class="bg-slate-50 p-4 rounded-xl mb-4">
@@ -434,9 +520,9 @@ const App = {
             <div class="flex items-center gap-3">
               <label class="text-xs font-semibold text-slate-700">Quantité :</label>
               <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden">
-                <button onclick="App.adjustModalQty(-1)" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+                <button onclick="App.adjustModalQty(-1)" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
                 <input id="modal-qty" type="number" min="1" max="${product.stock || 10}" value="1" class="w-12 text-center text-sm font-bold border-none focus:ring-0">
-                <button onclick="App.adjustModalQty(1)" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
+                <button onclick="App.adjustModalQty(1)" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
               </div>
               <span class="text-xs text-slate-500">Stock restant : <strong>${product.stock}</strong></span>
             </div>
@@ -451,7 +537,7 @@ const App = {
               </button>
 
               <a 
-                href="https://wa.me/2250546428848?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je souhaite commander immédiatement : ${product.name} à ${Store.formatFCFA(product.price)}. Pouvez-vous me livrer ?`)}"
+                href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je souhaite commander immédiatement : ${product.name} à ${Store.formatFCFA(product.price)}. Pouvez-vous me livrer ?`)}"
                 target="_blank"
                 class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md transition"
               >
@@ -466,14 +552,14 @@ const App = {
     `;
 
     modal.classList.remove("hidden");
+    this.updateScrollLock();
   },
 
   adjustModalQty(delta) {
     const input = document.getElementById("modal-qty");
     if (!input) return;
-    let val = parseInt(input.value) + delta;
-    if (val < 1) val = 1;
-    input.value = val;
+    const max = parseInt(input.max) || 99;
+    input.value = Math.min(max, Math.max(1, (parseInt(input.value) || 1) + delta));
   },
 
   addModalProductToCart(productId) {
@@ -488,6 +574,7 @@ const App = {
   closeProductModal() {
     const modal = document.getElementById("product-modal");
     if (modal) modal.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   addToCartAndNotify(productId) {
@@ -513,11 +600,13 @@ const App = {
     this.renderCartDrawer();
     const drawer = document.getElementById("cart-drawer");
     if (drawer) drawer.classList.remove("hidden");
+    this.updateScrollLock();
   },
 
   closeCartDrawer() {
     const drawer = document.getElementById("cart-drawer");
     if (drawer) drawer.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   renderShippingOptions() {
@@ -563,17 +652,17 @@ const App = {
 
     itemsContainer.innerHTML = cart.map(item => `
       <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
-        <img src="${item.image}" alt="${item.name}" class="w-14 h-14 object-cover rounded-lg bg-white p-1 border border-slate-200">
+        <img src="${Store.escapeHtml(item.image)}" alt="${Store.escapeHtml(item.name)}" class="w-14 h-14 object-cover rounded-lg bg-white p-1 border border-slate-200">
         
         <div class="flex-1 min-w-0">
-          <h4 class="font-bold text-xs text-slate-900 truncate">${item.name}</h4>
+          <h4 class="font-bold text-xs text-slate-900 truncate">${Store.escapeHtml(item.name)}</h4>
           <p class="text-xs font-mono font-bold text-blue-700 mt-0.5">${Store.formatFCFA(item.price)}</p>
 
           <div class="flex items-center gap-2 mt-2">
             <div class="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden">
-              <button onclick="Store.updateCartQuantity('${item.id}', ${item.quantity - 1})" class="px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100">-</button>
+              <button onclick="Store.updateCartQuantity('${item.id}', ${item.quantity - 1})" class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">-</button>
               <span class="px-2 text-xs font-bold text-slate-800">${item.quantity}</span>
-              <button onclick="Store.updateCartQuantity('${item.id}', ${item.quantity + 1})" class="px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100">+</button>
+              <button onclick="Store.updateCartQuantity('${item.id}', ${item.quantity + 1})" class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">+</button>
             </div>
             
             <button onclick="Store.removeFromCart('${item.id}')" class="text-slate-400 hover:text-rose-500 text-xs ml-auto transition">
@@ -615,6 +704,7 @@ const App = {
     this.closeCartDrawer();
     const modal = document.getElementById("checkout-modal");
     if (modal) modal.classList.remove("hidden");
+    this.updateScrollLock();
 
     // Résumé dans le formulaire de paiement
     const subtotal = Store.getCartSubtotal();
@@ -627,6 +717,7 @@ const App = {
   closeCheckoutModal() {
     const modal = document.getElementById("checkout-modal");
     if (modal) modal.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   handleCheckoutSubmit(e) {
@@ -691,7 +782,7 @@ Merci de confirmer la prise en charge de ma commande.`;
         <p class="text-xl font-mono font-bold text-blue-700 my-2">${order.id}</p>
 
         <p class="text-slate-600 text-xs sm:text-sm max-w-md mx-auto mb-6">
-          Merci pour votre confiance <strong>${order.customer.fullName}</strong>. Votre commande sera livrée à <strong>${order.customer.address}</strong>.
+          Merci pour votre confiance <strong>${Store.escapeHtml(order.customer.fullName)}</strong>. Votre commande sera livrée à <strong>${Store.escapeHtml(order.customer.address)}</strong>.
         </p>
 
         <div class="bg-slate-50 p-4 rounded-xl text-left border border-slate-200 mb-6 text-xs space-y-2">
@@ -709,13 +800,13 @@ Merci de confirmer la prise en charge de ma commande.`;
           </div>
           <div class="flex justify-between text-slate-600 pt-1">
             <span>Mode de paiement :</span>
-            <span class="font-semibold text-emerald-700">${order.paymentMethod} (${order.paymentStatus === "PAID" ? "Validé" : "À la réception"})</span>
+            <span class="font-semibold text-emerald-700">${Store.escapeHtml(order.paymentMethod)} (${order.paymentStatus === "PAID" ? "Validé" : "À la réception"})</span>
           </div>
         </div>
 
         <div class="space-y-3">
           <a 
-            href="https://wa.me/2250546428848?text=${encodeURIComponent(waMessage)}" 
+            href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(waMessage)}" 
             target="_blank"
             class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition"
           >
@@ -734,6 +825,7 @@ Merci de confirmer la prise en charge de ma commande.`;
     `;
 
     modal.classList.remove("hidden");
+    this.updateScrollLock();
   },
 
   // === RENDU DES SERVICES & FORMULAIRE SAV ===
@@ -745,25 +837,25 @@ Merci de confirmer la prise en charge de ma commande.`;
       <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between hover:border-blue-500 hover:shadow-lg transition">
         <div>
           <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-xl mb-4">
-            <i class="bi ${srv.icon}"></i>
+            <i class="bi ${Store.escapeHtml(srv.icon)}"></i>
           </div>
 
-          <h3 class="font-bold text-lg text-slate-900">${srv.title}</h3>
-          <p class="text-xs text-blue-700 font-semibold mb-3">${srv.subtitle}</p>
+          <h3 class="font-bold text-lg text-slate-900">${Store.escapeHtml(srv.title)}</h3>
+          <p class="text-xs text-blue-700 font-semibold mb-3">${Store.escapeHtml(srv.subtitle)}</p>
 
           <p class="text-xs font-mono font-bold text-slate-500 mb-4">
-            Tarif indicatif : <span class="text-blue-700">${srv.priceFrom}</span>
+            Tarif indicatif : <span class="text-blue-700">${Store.escapeHtml(srv.priceFrom)}</span>
           </p>
 
           <ul class="space-y-2 text-xs text-slate-600 mb-6">
-            ${srv.features.map(f => `<li class="flex items-start gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>${f}</span></li>`).join("")}
+            ${srv.features.map(f => `<li class="flex items-start gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>${Store.escapeHtml(f)}</span></li>`).join("")}
           </ul>
         </div>
 
         <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-          <span class="text-[11px] text-slate-400">⏱️ ${srv.delay}</span>
+          <span class="text-[11px] text-slate-400">⏱️ ${Store.escapeHtml(srv.delay)}</span>
           <button 
-            onclick="App.prefillServiceBooking('${srv.title}')"
+            onclick="App.prefillServiceBooking('${srv.id}')"
             class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold transition shadow-sm"
           >
             Réserver
@@ -773,14 +865,30 @@ Merci de confirmer la prise en charge de ma commande.`;
     `).join("");
   },
 
-  prefillServiceBooking(serviceTitle) {
-    const input = document.getElementById("ticket-device");
-    if (input) {
-      input.value = `[${serviceTitle}] `;
-      input.focus();
+  prefillServiceBooking(serviceId) {
+    const service = SERVICES_DATA.find(s => s.id === serviceId)
+      || SERVICES_DATA.find(s => s.title === serviceId);
+    if (!service) return;
+
+    const typeMap = {
+      "srv-repair-pc": "REPAIR",
+      "srv-printers": "PRINTER",
+      "srv-networks": "NETWORK",
+      "srv-b2b-contract": "CONTRACT"
+    };
+    const typeSelect = document.getElementById("ticket-type");
+    if (typeSelect && typeMap[service.id]) typeSelect.value = typeMap[service.id];
+
+    const issueInput = document.getElementById("ticket-issue");
+    if (issueInput) {
+      const prefix = `Bonjour, je suis intéressé par le service « ${service.title} ». `;
+      if (!issueInput.value.startsWith(prefix)) issueInput.value = prefix + issueInput.value;
     }
+
     const section = document.getElementById("service-booking-form");
     if (section) section.scrollIntoView({ behavior: "smooth" });
+    const deviceInput = document.getElementById("ticket-device");
+    if (deviceInput) deviceInput.focus({ preventScroll: true });
   },
 
   handleTicketSubmit(e) {
@@ -817,11 +925,48 @@ Panne constatée : ${ticket.issue}
 Contact : ${ticket.clientName} (${ticket.phone})
 Localisation : ${ticket.location}`;
 
-    // Notification et modal
     this.showToast(`Ticket ${ticket.id} créé avec succès !`);
+    this.showTicketConfirmation(ticket, waMsg);
+  },
 
-    const waUrl = `https://wa.me/2250546428848?text=${encodeURIComponent(waMsg)}`;
-    window.open(waUrl, "_blank");
+  showTicketConfirmation(ticket, waMsg) {
+    const modal = document.getElementById("ticket-success-modal");
+    const content = document.getElementById("ticket-success-content");
+    if (!modal || !content) return;
+
+    content.innerHTML = `
+      <div class="text-center p-6 sm:p-8">
+        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </div>
+
+        <h3 class="text-2xl font-black text-slate-900 mb-1">Ticket SAV créé !</h3>
+        <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Votre numéro de dossier :</p>
+        <p class="text-xl font-mono font-bold text-amber-600 my-2">${Store.escapeHtml(ticket.id)}</p>
+
+        <p class="text-slate-600 text-xs sm:text-sm max-w-md mx-auto mb-6">
+          Conservez ce numéro pour suivre la réparation de votre <strong>${Store.escapeHtml(ticket.device)}</strong>. Un technicien vous contactera sous 2 heures ouvrées.
+        </p>
+
+        <div class="space-y-3">
+          <a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+            Envoyer ma demande sur WhatsApp
+          </a>
+          <button onclick="App.closeTicketModal(); document.getElementById('tracking-input').value='${ticket.id}'; window.location.hash='#tracking'; App.searchTracking();" class="w-full py-2.5 bg-slate-100 hover:bg-slate-700 rounded-xl font-bold text-xs transition">
+            Suivre l'avancement de mon ticket
+          </button>
+        </div>
+      </div>
+    `;
+
+    modal.classList.remove("hidden");
+    this.updateScrollLock();
+  },
+
+  closeTicketModal() {
+    const modal = document.getElementById("ticket-success-modal");
+    if (modal) modal.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   // === GÉNÉRATEUR DEVIS B2B / FACTURE PROFORMA ===
@@ -866,11 +1011,13 @@ Localisation : ${ticket.location}`;
 
     container.innerHTML = ProformaGenerator.generateHTML(quote);
     modal.classList.remove("hidden");
+    this.updateScrollLock();
   },
 
   closeProformaModal() {
     const modal = document.getElementById("modal-proforma");
     if (modal) modal.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   // === SUIVI EN DIRECT (TRACKING) ===
@@ -902,15 +1049,17 @@ Localisation : ${ticket.location}`;
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
               <div>
                 <span class="text-xs font-bold text-blue-700 uppercase">Commande E-Commerce</span>
-                <h3 class="text-lg font-mono font-black text-slate-900">${order.id}</h3>
+                <h3 class="text-lg font-mono font-black text-slate-900">${Store.escapeHtml(order.id)}</h3>
               </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 ${st.color}">
                 ${st.text}
               </span>
             </div>
 
+            ${order.orderStatus === "CANCELLED" ? `<div class="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">⚠ Cette commande a été annulée. Contactez-nous sur WhatsApp si vous souhaitez la réactiver.</div>` : ""}
+
             <!-- Progression visuelle -->
-            <div class="grid grid-cols-4 gap-2 my-6 text-center text-xs">
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2 my-6 text-center text-[11px] sm:text-xs">
               <div class="p-2 rounded-lg ${st.step >= 1 ? "bg-blue-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">1. Reçue</div>
               <div class="p-2 rounded-lg ${st.step >= 2 ? "bg-blue-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">2. Préparation</div>
               <div class="p-2 rounded-lg ${st.step >= 3 ? "bg-blue-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">3. Livraison</div>
@@ -918,9 +1067,9 @@ Localisation : ${ticket.location}`;
             </div>
 
             <div class="text-xs text-slate-600 space-y-1 bg-slate-50 p-4 rounded-xl">
-              <p>👤 Client : <strong>${order.customer.fullName}</strong> (${order.customer.phone})</p>
-              <p>📍 Adresse : <strong>${order.customer.city}</strong> - ${order.customer.address}</p>
-              <p>💰 Montant Total : <strong class="text-slate-900 font-mono">${Store.formatFCFA(order.total)}</strong> (${order.paymentMethod} - ${order.paymentStatus})</p>
+              <p>👤 Client : <strong>${Store.escapeHtml(order.customer.fullName)}</strong> (${Store.escapeHtml(order.customer.phone)})</p>
+              <p>📍 Adresse : <strong>${Store.escapeHtml(order.customer.city)}</strong> - ${Store.escapeHtml(order.customer.address)}</p>
+              <p>💰 Montant Total : <strong class="text-slate-900 font-mono">${Store.formatFCFA(order.total)}</strong> (${Store.escapeHtml(order.paymentMethod)} - ${Store.escapeHtml(order.paymentStatus)})</p>
               <p>📅 Date de commande : ${Store.formatDate(order.date)}</p>
             </div>
           </div>
@@ -934,11 +1083,11 @@ Localisation : ${ticket.location}`;
 
       if (ticket) {
         const ticketStatusMap = {
-          NEW: { text: "Demande enregistrée - En attente de rappel", color: "text-blue-600" },
-          CONTACTED: { text: "Client contacté - Rendez-vous fixé", color: "text-indigo-600" },
-          IN_PROGRESS: { text: "Appareil en cours de réparation en atelier", color: "text-amber-600" },
-          COMPLETED: { text: "Intervention terminée - Appareil prêt", color: "text-emerald-600" },
-          CANCELLED: { text: "Annulé", color: "text-rose-600" }
+          NEW: { text: "Demande enregistrée - En attente de rappel", step: 1, color: "text-blue-600" },
+          CONTACTED: { text: "Client contacté - Rendez-vous fixé", step: 2, color: "text-indigo-600" },
+          IN_PROGRESS: { text: "Appareil en cours de réparation en atelier", step: 3, color: "text-amber-600" },
+          COMPLETED: { text: "Intervention terminée - Appareil prêt", step: 4, color: "text-emerald-600" },
+          CANCELLED: { text: "Annulé", step: 0, color: "text-rose-600" }
         };
 
         const st = ticketStatusMap[ticket.status] || ticketStatusMap.NEW;
@@ -948,23 +1097,33 @@ Localisation : ${ticket.location}`;
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
               <div>
                 <span class="text-xs font-bold text-amber-600 uppercase">Ticket Maintenance & SAV</span>
-                <h3 class="text-lg font-mono font-black text-slate-900">${ticket.id}</h3>
+                <h3 class="text-lg font-mono font-black text-slate-900">${Store.escapeHtml(ticket.id)}</h3>
               </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 ${st.color}">
                 ${st.text}
               </span>
             </div>
 
+            ${ticket.status === "CANCELLED"
+              ? `<div class="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">⚠ Ce ticket a été annulé.</div>`
+              : `
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2 mt-4 text-center text-[11px] sm:text-xs">
+              <div class="p-2 rounded-lg ${st.step >= 1 ? "bg-amber-500 text-white font-bold" : "bg-slate-100 text-slate-400"}">1. Reçu</div>
+              <div class="p-2 rounded-lg ${st.step >= 2 ? "bg-amber-500 text-white font-bold" : "bg-slate-100 text-slate-400"}">2. Contacté</div>
+              <div class="p-2 rounded-lg ${st.step >= 3 ? "bg-amber-500 text-white font-bold" : "bg-slate-100 text-slate-400"}">3. Réparation</div>
+              <div class="p-2 rounded-lg ${st.step >= 4 ? "bg-emerald-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">4. Prêt</div>
+            </div>`}
+
             <div class="text-xs text-slate-600 space-y-2 bg-slate-50 p-4 rounded-xl mt-4">
-              <p>🔧 Appareil : <strong class="text-slate-900">${ticket.device}</strong></p>
-              <p>📝 Description de la panne : <span class="italic text-slate-800">${ticket.issue}</span></p>
-              <p>👤 Demandeur : <strong>${ticket.clientName}</strong> (${ticket.phone})</p>
-              <p>📍 Ville / Localisation : ${ticket.location}</p>
+              <p>🔧 Appareil : <strong class="text-slate-900">${Store.escapeHtml(ticket.device)}</strong></p>
+              <p>📝 Description de la panne : <span class="italic text-slate-800">${Store.escapeHtml(ticket.issue)}</span></p>
+              <p>👤 Demandeur : <strong>${Store.escapeHtml(ticket.clientName)}</strong> (${Store.escapeHtml(ticket.phone)})</p>
+              <p>📍 Ville / Localisation : ${Store.escapeHtml(ticket.location)}</p>
               <p>📅 Date d'ouverture : ${Store.formatDate(ticket.date)}</p>
             </div>
 
             <div class="mt-4 text-center">
-              <a href="https://wa.me/2250546428848?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je demande des nouvelles de mon ticket de réparation ${ticket.id} (${ticket.device}). Merci.`)}" target="_blank" class="text-xs font-bold text-emerald-700 hover:underline">
+              <a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(`Bonjour MN SERVICE TECH, je demande des nouvelles de mon ticket de réparation ${ticket.id} (${ticket.device}). Merci.`)}" target="_blank" class="text-xs font-bold text-emerald-700 hover:underline">
                 Contacter directement le technicien WhatsApp
               </a>
             </div>
@@ -976,7 +1135,7 @@ Localisation : ${ticket.location}`;
 
     resultBox.innerHTML = `
       <div class="bg-rose-50 text-rose-800 p-6 rounded-2xl border border-rose-200 text-center text-sm">
-        <p class="font-bold">Aucun dossier trouvé pour le numéro "${query}"</p>
+        <p class="font-bold">Aucun dossier trouvé pour le numéro "${Store.escapeHtml(query)}"</p>
         <p class="text-xs mt-1 text-rose-600">Vérifiez la saisie (ex: MN-2026-1001 pour une commande ou TKT-2026-081 pour un ticket).</p>
       </div>
     `;
@@ -1070,10 +1229,10 @@ Localisation : ${ticket.location}`;
       <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
         <td class="p-3">
           <div class="flex items-center gap-3">
-            <img src="${p.image}" class="w-10 h-10 object-cover rounded bg-white border">
+            <img src="${Store.escapeHtml(p.image)}" alt="" class="w-10 h-10 object-cover rounded bg-white border">
             <div>
-              <p class="font-bold text-slate-900">${p.name}</p>
-              <span class="text-[10px] text-blue-700">${this.getCategoryName(p.category)}</span>
+              <p class="font-bold text-slate-900">${Store.escapeHtml(p.name)}</p>
+              <span class="text-[10px] text-blue-700">${Store.escapeHtml(this.getCategoryName(p.category))}</span>
             </div>
           </div>
         </td>
@@ -1083,24 +1242,50 @@ Localisation : ${ticket.location}`;
             ${p.stock} unités
           </span>
         </td>
-        <td class="p-3 text-slate-500">${p.condition || "-"}</td>
-        <td class="p-3 text-right space-x-2">
-          <button onclick="App.deleteAdminProduct('${p.id}')" class="text-rose-600 hover:underline font-bold">
-            Supprimer
-          </button>
+        <td class="p-3 text-slate-500">${Store.escapeHtml(p.condition || "-")}</td>
+        <td class="p-3 text-right">
+          <div class="flex items-center justify-end gap-2">
+            <button onclick="App.adjustAdminStock('${p.id}', -1)" class="w-8 h-8 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700" aria-label="Diminuer le stock">−</button>
+            <button onclick="App.adjustAdminStock('${p.id}', 1)" class="w-8 h-8 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700" aria-label="Augmenter le stock">+</button>
+            <button onclick="App.openAddProductModal('${p.id}')" class="text-blue-700 hover:underline font-bold">Modifier</button>
+            <button onclick="App.deleteAdminProduct('${p.id}')" class="text-rose-600 hover:underline font-bold">Supprimer</button>
+          </div>
         </td>
       </tr>
     `).join("");
   },
 
-  openAddProductModal() {
+  openAddProductModal(productId) {
+    this.editingProductId = productId || null;
+
+    const title = document.getElementById("admin-product-modal-title");
+    if (title) title.textContent = productId ? "Modifier le produit" : "Ajouter un produit au catalogue";
+
+    if (productId) {
+      const p = Store.getProductById(productId);
+      if (p) {
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+        setVal("admin-p-name", p.name);
+        setVal("admin-p-category", p.category);
+        setVal("admin-p-condition", p.condition);
+        setVal("admin-p-price", p.price);
+        setVal("admin-p-oldprice", p.oldPrice || "");
+        setVal("admin-p-stock", p.stock);
+        setVal("admin-p-image", p.image);
+        setVal("admin-p-desc", p.description);
+      }
+    }
+
     const modal = document.getElementById("admin-add-product-modal");
     if (modal) modal.classList.remove("hidden");
+    this.updateScrollLock();
   },
 
   closeAddProductModal() {
+    this.editingProductId = null;
     const modal = document.getElementById("admin-add-product-modal");
     if (modal) modal.classList.add("hidden");
+    this.updateScrollLock();
   },
 
   handleAdminAddProductSubmit(e) {
@@ -1109,6 +1294,7 @@ Localisation : ${ticket.location}`;
     const category = document.getElementById("admin-p-category")?.value;
     const condition = document.getElementById("admin-p-condition")?.value;
     const price = Number(document.getElementById("admin-p-price")?.value);
+    const oldPrice = Number(document.getElementById("admin-p-oldprice")?.value || 0);
     const stock = Number(document.getElementById("admin-p-stock")?.value);
     const image = document.getElementById("admin-p-image")?.value.trim() || "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80";
     const desc = document.getElementById("admin-p-desc")?.value.trim();
@@ -1118,23 +1304,36 @@ Localisation : ${ticket.location}`;
       return;
     }
 
-    Store.addProduct({
-      name,
-      category,
-      condition,
-      price,
-      stock,
-      image,
-      description: desc,
-      warranty: "Garantie MN SERVICE TECH",
-      specs: {
-        info: desc
-      }
-    });
+    const promoPrice = oldPrice > price ? oldPrice : 0;
 
+    if (this.editingProductId) {
+      Store.updateProduct(this.editingProductId, {
+        name, category, condition, price,
+        oldPrice: promoPrice,
+        stock, image, description: desc
+      });
+      this.showToast("Produit mis à jour avec succès !");
+    } else {
+      Store.addProduct({
+        name, category, condition, price,
+        oldPrice: promoPrice,
+        stock, image,
+        description: desc,
+        warranty: "Garantie MN SERVICE TECH",
+        specs: { info: desc }
+      });
+      this.showToast("Produit ajouté avec succès au catalogue !");
+    }
+
+    this.editingProductId = null;
     e.target.reset();
     this.closeAddProductModal();
-    this.showToast("Produit ajouté avec succès au catalogue !");
+  },
+
+  adjustAdminStock(id, delta) {
+    const product = Store.getProductById(id);
+    if (!product) return;
+    Store.updateProduct(id, { stock: Math.max(0, (product.stock || 0) + delta) });
   },
 
   deleteAdminProduct(id) {
@@ -1155,13 +1354,13 @@ Localisation : ${ticket.location}`;
       <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
         <td class="p-3 font-mono font-bold text-blue-700">${o.id}</td>
         <td class="p-3">
-          <p class="font-bold text-slate-800">${o.customer.fullName}</p>
-          <p class="text-slate-500">${o.customer.phone}</p>
-          <p class="text-[11px] text-slate-400">${o.customer.city}</p>
+          <p class="font-bold text-slate-800">${Store.escapeHtml(o.customer.fullName)}</p>
+          <p class="text-slate-500">${Store.escapeHtml(o.customer.phone)}</p>
+          <p class="text-[11px] text-slate-400">${Store.escapeHtml(o.customer.city)}</p>
         </td>
         <td class="p-3">
           <p class="font-mono font-bold text-slate-900">${Store.formatFCFA(o.total)}</p>
-          <span class="text-[10px] text-slate-500">${o.paymentMethod} (${o.paymentStatus})</span>
+          <span class="text-[10px] text-slate-500">${Store.escapeHtml(o.paymentMethod)} (${Store.escapeHtml(o.paymentStatus)})</span>
         </td>
         <td class="p-3">
           <select 
@@ -1193,13 +1392,13 @@ Localisation : ${ticket.location}`;
       <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
         <td class="p-3 font-mono font-bold text-amber-700">${t.id}</td>
         <td class="p-3">
-          <p class="font-bold text-slate-800">${t.clientName}</p>
-          <p class="text-slate-500">${t.phone}</p>
-          <p class="text-[10px] text-slate-400">${t.location}</p>
+          <p class="font-bold text-slate-800">${Store.escapeHtml(t.clientName)}</p>
+          <p class="text-slate-500">${Store.escapeHtml(t.phone)}</p>
+          <p class="text-[10px] text-slate-400">${Store.escapeHtml(t.location)}</p>
         </td>
         <td class="p-3">
-          <p class="font-semibold text-slate-900">${t.device}</p>
-          <p class="text-[11px] text-slate-500 italic truncate max-w-xs">${t.issue}</p>
+          <p class="font-semibold text-slate-900">${Store.escapeHtml(t.device)}</p>
+          <p class="text-[11px] text-slate-500 italic truncate max-w-xs">${Store.escapeHtml(t.issue)}</p>
         </td>
         <td class="p-3">
           <select 
@@ -1233,10 +1432,10 @@ Localisation : ${ticket.location}`;
       <tr class="border-b border-slate-100 text-xs hover:bg-slate-50">
         <td class="p-3 font-mono font-bold text-blue-700">${q.id}</td>
         <td class="p-3">
-          <p class="font-bold text-slate-800">${q.companyName}</p>
-          <p class="text-slate-500">${q.contactPerson} (${q.phone})</p>
+          <p class="font-bold text-slate-800">${Store.escapeHtml(q.companyName)}</p>
+          <p class="text-slate-500">${Store.escapeHtml(q.contactPerson)} (${Store.escapeHtml(q.phone)})</p>
         </td>
-        <td class="p-3 font-semibold text-slate-700">${q.serviceType}</td>
+        <td class="p-3 font-semibold text-slate-700">${Store.escapeHtml(q.serviceType)}</td>
         <td class="p-3 font-mono font-bold text-slate-900">${Store.formatFCFA(q.estimatedTotal)}</td>
         <td class="p-3 text-right">
           <button onclick="App.openProformaModal(Store.getQuotes().find(x => x.id === '${q.id}'))" class="px-3 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded font-bold text-xs">

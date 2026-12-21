@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 250" role="img" aria-label="MN SERVICE TECH — Informatique, Matériel & Maintenance">
+  <defs>
+    <linearGradient id="mn-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="0.55" stop-color="#1e40af"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <clipPath id="mn-clip">
+      <rect width="250" height="250" rx="54"/>
+    </clipPath>
+  </defs>
+
+  <!-- Symbole -->
+  <g clip-path="url(#mn-clip)">
+    <rect width="250" height="250" fill="url(#mn-grad)"/>
+    <path d="M40 178 V73 L83 120 L126 73 V178 M126 73 L210 178 V73"
+          fill="none" stroke="#ffffff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="126" cy="73" r="5" fill="#f59e0b"/>
+  </g>
+
+  <!-- Nom -->
+  <text x="285" y="122" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="800" letter-spacing="1"><tspan fill="#0f52ba">MN</tspan><tspan fill="#0f172a"> SERVICE TECH</tspan></text>
+
+  <!-- Accent -->
+  <rect x="288" y="142" width="72" height="9" rx="4.5" fill="#0f52ba"/>
+
+  <!-- Baseline -->
+  <text x="288" y="196" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="600" letter-spacing="5" fill="#64748b">INFORMATIQUE • MATÉRIEL • MAINTENANCE B2B/B2C</text>
+</svg>

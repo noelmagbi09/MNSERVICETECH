@@ -1,6 +1,5 @@
 /* MN SERVICE TECH - Custom CSS & Print Styles */
-
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+/* Les polices sont chargées via <link> dans index.html (plus rapide que @import) */
 
 :root {
   --primary-blue: #0f52ba;
@@ -73,6 +72,21 @@ code, .font-mono {
   transform: translateY(-4px) scale(1.03);
 }
 
+/* Accessibilité : focus visible au clavier + respect de prefers-reduced-motion */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Toast Notification */
 #toast-container {
   position: fixed;
@@ -94,6 +108,54 @@ code, .font-mono {
 .modal-backdrop {
   background-color: rgba(15, 23, 42, 0.7);
   backdrop-filter: blur(4px);
+}
+
+/* === RESPONSIVE : téléphones, tablettes & ordinateurs === */
+/* Évite tout débordement horizontal sans casser le header "sticky"
+   (overflow: clip ne crée pas de conteneur de défilement). */
+@supports (overflow: clip) {
+  body { overflow-x: clip; }
+}
+
+/* Bouton WhatsApp flottant : marge de sécurité des écrans à encoche */
+.wa-float-btn {
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+}
+
+/* Toasts : jamais plus larges que l'écran */
+#toast-container .toast {
+  max-width: calc(100vw - 3rem);
+}
+
+@media (max-width: 767px) {
+  /* iOS/Android : un champ < 16px déclenche un zoom auto au focus.
+     On force 16px sur les champs de saisie (hors curseur de prix). */
+  input:not([type="range"]):not([type="radio"]):not([type="checkbox"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Curseur de budget plus facile à attraper au doigt */
+  input[type="range"] {
+    height: 2rem;
+  }
+
+  /* Cibles tactiles confortables (>= 40px) */
+  #category-pills button {
+    min-height: 44px;
+  }
+  [id^="btn-admin-tab-"] {
+    min-height: 44px;
+  }
+  #cart-items-list button {
+    min-height: 38px;
+  }
+  #mobile-nav-menu a {
+    padding-top: 0.8rem;
+    padding-bottom: 0.8rem;
+  }
 }
 
 /* === PRINT STYLES POUR PROFORMA ET REÇU === */
