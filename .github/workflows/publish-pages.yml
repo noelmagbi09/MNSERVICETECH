@@ -1,0 +1,35 @@
+name: Publier le site (GitHub Pages)
+
+# À chaque push sur main (donc à chaque fusion de pull request),
+# demander à GitHub Pages de reconstruire le site publié.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+
+jobs:
+  rebuild-pages:
+    name: Reconstruire le site publié
+    runs-on: ubuntu-latest
+    steps:
+      - name: Demander un nouveau build GitHub Pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CODE=$(curl -sS -o /tmp/resp.json -w "%{http_code}" -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds")
+          echo "Réponse API : HTTP $CODE"
+          cat /tmp/resp.json
+          echo ""
+          if [ "$CODE" != "202" ] && [ "$CODE" != "201" ]; then
+            echo "❌ GitHub Pages a refusé le build"
+            exit 1
+          fi
+          echo "✅ Build Pages demandé pour le commit ${{ github.sha }}"
