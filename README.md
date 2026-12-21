@@ -88,6 +88,19 @@ L'application est **100% autonome** et ne nécessite **aucune installation de se
 
 ---
 
+## 👤 Espace Client (comptes clients)
+
+Les visiteurs peuvent créer un compte (nom, email, téléphone, ville, adresse) et se connecter via **« Espace Client »** dans la navigation :
+
+* **Historique des commandes** avec **suivi de livraison** en 4 étapes (Reçue → Préparation → Expédition → Livrée), synchronisé avec les statuts gérés dans l'espace admin.
+* **Historique des réparations SAV** avec l'avancement en atelier (Reçu → Contacté → Réparation → Prêt) et un lien WhatsApp direct vers le technicien.
+* **Factures PDF** : aperçu et téléchargement (fenêtre d'impression → « Enregistrer au format PDF ») de la facture de chaque commande, avec le montant en lettres en FCFA.
+* **Rattachement automatique** : à l'inscription ou à la connexion, les commandes et tickets passés en invité avec le même numéro de téléphone (ou le même email pour les tickets SAV) sont retrouvés et associés au compte.
+* **Pré-remplissage** du paiement et du formulaire SAV quand le client est connecté ; coordonnées et mot de passe modifiables dans l'onglet « Mon compte », avec statistiques du compte (commandes, total dépensé, réparations).
+* Démo 100 % locale : comptes et session conservés dans le navigateur du visiteur (localStorage), mots de passe hachés simplement — aucun serveur requis. L'accès à l'espace client sans connexion redirige automatiquement vers la modale de connexion/inscription.
+
+---
+
 ## 🚀 Publication automatique (GitHub Pages)
 
 Le site est publié automatiquement sur **https://noelmagbi09.github.io/MNSERVICETECH/** :

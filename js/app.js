@@ -11,6 +11,8 @@ const App = {
   selectedShippingCity: "Abidjan (Cocody, Plateau, Marcory, Treichville)",
   editingProductId: null,
   overviewDays: 14,
+  clientTab: "orders",
+  currentInvoiceOrderId: null,
 
   init() {
     this.bindEvents();
@@ -26,6 +28,8 @@ const App = {
     this.renderShippingOptions();
     this.setupRouter();
     this.setupAdmin();
+    this.updateClientMenu();
+    if (Store.getCurrentClient()) Store.linkClientData(Store.getCurrentClient());
 
     // Enregistrement du Service Worker pour PWA
     if ("serviceWorker" in navigator) {
@@ -66,8 +70,14 @@ const App = {
     if (mobileMenu) mobileMenu.classList.add("hidden");
     document.getElementById("mobile-menu-btn")?.setAttribute("aria-expanded", "false");
 
-    const sections = ["home", "shop", "services", "b2b", "tracking", "admin"];
+    const sections = ["home", "shop", "services", "b2b", "tracking", "client", "admin"];
     const target = sections.includes(pageId) ? pageId : "home";
+
+    // Espace client réservé aux utilisateurs connectés
+    if (target === "client" && !Store.getCurrentClient()) {
+      this.openClientAuth("login");
+      return;
+    }
 
     sections.forEach(id => {
       const el = document.getElementById(`view-${id}`);
@@ -100,6 +110,10 @@ const App = {
       this.refreshAdminDashboard();
     } else if (target === "shop") {
       this.renderProducts();
+    } else if (target === "client") {
+      this.renderClientSpace();
+    } else if (target === "services") {
+      this.prefillTicketForm();
     }
   },
 
@@ -178,6 +192,8 @@ const App = {
       this.closeProformaModal();
       this.closeAddProductModal();
       this.closeTicketModal();
+      this.closeClientAuth();
+      this.closeInvoiceModal();
       document.getElementById("order-success-modal")?.classList.add("hidden");
       this.updateScrollLock();
     });
@@ -190,7 +206,9 @@ const App = {
       "order-success-modal": () => document.getElementById("order-success-modal")?.classList.add("hidden"),
       "ticket-success-modal": () => this.closeTicketModal(),
       "modal-proforma": () => this.closeProformaModal(),
-      "admin-add-product-modal": () => this.closeAddProductModal()
+      "admin-add-product-modal": () => this.closeAddProductModal(),
+      "client-auth-modal": () => this.closeClientAuth(),
+      "invoice-modal": () => this.closeInvoiceModal()
     };
     Object.entries(backdropClosers).forEach(([id, close]) => {
       const el = document.getElementById(id);
@@ -212,7 +230,7 @@ const App = {
 
   // Verrouille le défilement de la page quand une modale est ouverte
   updateScrollLock() {
-    const modalIds = ["product-modal", "cart-drawer", "checkout-modal", "order-success-modal", "ticket-success-modal", "modal-proforma", "admin-add-product-modal"];
+    const modalIds = ["product-modal", "cart-drawer", "checkout-modal", "order-success-modal", "ticket-success-modal", "modal-proforma", "admin-add-product-modal", "client-auth-modal", "invoice-modal"];
     const anyOpen = modalIds.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
@@ -713,6 +731,17 @@ const App = {
 
     const modalTotal = document.getElementById("checkout-modal-total");
     if (modalTotal) modalTotal.textContent = Store.formatFCFA(total);
+
+    // Pré-remplissage automatique si le client est connecté
+    const client = Store.getCurrentClient();
+    if (client) {
+      const nameInput = document.getElementById("checkout-name");
+      if (nameInput && !nameInput.value) nameInput.value = client.fullName || "";
+      const phoneInput = document.getElementById("checkout-phone");
+      if (phoneInput && !phoneInput.value) phoneInput.value = client.phone || "";
+      const addressInput = document.getElementById("checkout-address");
+      if (addressInput && !addressInput.value) addressInput.value = client.address || "";
+    }
   },
 
   closeCheckoutModal() {
@@ -750,6 +779,7 @@ const App = {
       shippingFee: this.selectedShippingFee,
       total,
       paymentMethod,
+      clientId: Store.getCurrentClient()?.id || "",
       paymentStatus: (paymentMethod === "CASH_ON_DELIVERY" || paymentMethod === "BANK_TRANSFER") ? "PENDING" : "PAID",
       notes
     };
@@ -912,6 +942,7 @@ Merci de confirmer la prise en charge de ma commande.`;
       clientName,
       phone,
       email,
+      clientId: Store.getCurrentClient()?.id || "",
       device,
       location,
       issue,
@@ -1140,6 +1171,641 @@ Localisation : ${ticket.location}`;
         <p class="text-xs mt-1 text-rose-600">Vérifiez la saisie (ex: MN-2026-1001 pour une commande ou TKT-2026-081 pour un ticket).</p>
       </div>
     `;
+  },
+
+  // === ESPACE CLIENT (COMPTES, SUIVI & FACTURES) ===
+
+  updateClientMenu() {
+    const client = Store.getCurrentClient();
+    const firstName = client ? (client.fullName || "").trim().split(/\s+/)[0] : "";
+    const label = client && firstName ? firstName : "Espace Client";
+    const desktop = document.getElementById("client-nav-label");
+    if (desktop) desktop.textContent = label;
+    const mobile = document.getElementById("client-nav-label-mobile");
+    if (mobile) mobile.textContent = label;
+  },
+
+  openClientAuth(mode = "login") {
+    const modal = document.getElementById("client-auth-modal");
+    if (!modal) return;
+    this.switchAuthTab(mode);
+    modal.classList.remove("hidden");
+    this.updateScrollLock();
+  },
+
+  closeClientAuth() {
+    const modal = document.getElementById("client-auth-modal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    this.updateScrollLock();
+  },
+
+  switchAuthTab(mode) {
+    const isLogin = mode !== "register";
+    const loginForm = document.getElementById("client-login-form");
+    const registerForm = document.getElementById("client-register-form");
+    const loginTab = document.getElementById("auth-tab-login");
+    const registerTab = document.getElementById("auth-tab-register");
+    const errorBox = document.getElementById("client-auth-error");
+    if (errorBox) errorBox.classList.add("hidden");
+
+    if (loginForm) loginForm.classList.toggle("hidden", !isLogin);
+    if (registerForm) registerForm.classList.toggle("hidden", isLogin);
+
+    const activeClasses = ["bg-blue-700", "text-white", "shadow"];
+    const inactiveClasses = ["bg-transparent", "text-slate-600"];
+    [loginTab, registerTab].forEach(btn => {
+      if (btn) btn.classList.remove(...activeClasses, ...inactiveClasses);
+    });
+    const activeBtn = isLogin ? loginTab : registerTab;
+    const inactiveBtn = isLogin ? registerTab : loginTab;
+    if (activeBtn) activeBtn.classList.add(...activeClasses);
+    if (inactiveBtn) inactiveBtn.classList.add(...inactiveClasses);
+  },
+
+  showAuthError(message) {
+    const errorBox = document.getElementById("client-auth-error");
+    if (!errorBox) return;
+    errorBox.textContent = message;
+    errorBox.classList.remove("hidden");
+  },
+
+  handleClientRegister(e) {
+    e.preventDefault();
+    const fullName = document.getElementById("client-register-name")?.value.trim();
+    const email = document.getElementById("client-register-email")?.value.trim();
+    const phone = document.getElementById("client-register-phone")?.value.trim();
+    const city = document.getElementById("client-register-city")?.value.trim();
+    const address = document.getElementById("client-register-address")?.value.trim();
+    const password = document.getElementById("client-register-password")?.value || "";
+    const confirm = document.getElementById("client-register-confirm")?.value || "";
+
+    if (!fullName || !email || !phone) {
+      this.showAuthError("Veuillez remplir le nom, l'email et le téléphone.");
+      return;
+    }
+    if (password.length < 6) {
+      this.showAuthError("Le mot de passe doit contenir au moins 6 caractères.");
+      return;
+    }
+    if (password !== confirm) {
+      this.showAuthError("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+
+    const result = Store.registerClient({ fullName, email, phone, city, address, password });
+    if (result.error) {
+      this.showAuthError(result.error);
+      return;
+    }
+    this.afterClientAuth(result.client, result.linked, true);
+  },
+
+  handleClientLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById("client-login-email")?.value.trim();
+    const password = document.getElementById("client-login-password")?.value || "";
+    const result = Store.loginClient(email, password);
+    if (!result) {
+      this.showAuthError("Email ou mot de passe incorrect. Vérifiez vos informations ou créez un compte.");
+      return;
+    }
+    this.afterClientAuth(result.client, result.linked, false);
+  },
+
+  afterClientAuth(client, linked, isNew) {
+    this.closeClientAuth();
+    this.updateClientMenu();
+    const firstName = (client.fullName || "").trim().split(/\s+/)[0] || "Client";
+    let message = isNew
+      ? `Bienvenue ${firstName} ! Votre compte a été créé avec succès.`
+      : `Bon retour, ${firstName} !`;
+    if (linked && (linked.orders > 0 || linked.tickets > 0)) {
+      const parts = [];
+      if (linked.orders > 0) parts.push(`${linked.orders} commande(s)`);
+      if (linked.tickets > 0) parts.push(`${linked.tickets} réparation(s)`);
+      message += ` ${parts.join(" et ")} retrouvé(es) et rattaché(es) à votre compte.`;
+    }
+    this.showToast(message);
+    if (window.location.hash !== "#client") {
+      window.location.hash = "client";
+    } else {
+      this.navigateTo("client");
+    }
+  },
+
+  logoutClient() {
+    Store.logoutClient();
+    this.updateClientMenu();
+    this.showToast("Vous êtes déconnecté. À bientôt !");
+    if (window.location.hash === "#client") {
+      window.location.hash = "home";
+    } else {
+      this.navigateTo("home");
+    }
+  },
+
+  setClientTab(tab) {
+    this.clientTab = ["orders", "tickets", "invoices", "account"].includes(tab) ? tab : "orders";
+    ["orders", "tickets", "invoices", "account"].forEach(name => {
+      const pane = document.getElementById(`client-pane-${name}`);
+      if (pane) pane.classList.toggle("hidden", name !== this.clientTab);
+      const btn = document.getElementById(`client-tab-btn-${name}`);
+      if (btn) {
+        const active = name === this.clientTab;
+        btn.classList.toggle("bg-blue-700", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("shadow", active);
+        btn.classList.toggle("bg-white", !active);
+        btn.classList.toggle("text-slate-600", !active);
+        btn.classList.toggle("border", !active);
+        btn.classList.toggle("border-slate-200", !active);
+      }
+    });
+    if (this.clientTab === "account") {
+      const client = Store.getCurrentClient();
+      if (client) this.renderClientAccount(client);
+    }
+  },
+
+  renderClientSpace() {
+    const client = Store.getCurrentClient();
+    if (!client) return;
+
+    const orders = Store.getClientOrders(client.id);
+    const tickets = Store.getClientTickets(client.id);
+
+    const avatar = document.getElementById("client-avatar");
+    if (avatar) avatar.textContent = (client.fullName || "?").trim().charAt(0).toUpperCase();
+    const welcomeName = document.getElementById("client-welcome-name");
+    if (welcomeName) welcomeName.textContent = `Bonjour, ${client.fullName}`;
+    const welcomeMeta = document.getElementById("client-welcome-meta");
+    if (welcomeMeta) {
+      const memberSince = client.createdAt
+        ? new Date(client.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+        : "";
+      welcomeMeta.textContent = `${client.email}${client.phone ? " • " + client.phone : ""}${memberSince ? " • Membre depuis le " + memberSince : ""}`;
+    }
+
+    // Statistiques du compte
+    const validOrders = orders.filter(o => o.orderStatus !== "CANCELLED");
+    const totalSpent = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const openTickets = tickets.filter(t => ["NEW", "CONTACTED", "IN_PROGRESS"].includes(t.status));
+    const doneTickets = tickets.filter(t => t.status === "COMPLETED");
+    const statsBox = document.getElementById("client-stats");
+    if (statsBox) {
+      const statCard = (value, label) => `
+        <div class="bg-white/10 rounded-2xl p-4 backdrop-blur">
+          <p class="text-xl sm:text-2xl font-black">${value}</p>
+          <p class="text-blue-100 text-[11px] sm:text-xs font-semibold uppercase tracking-wide mt-1">${label}</p>
+        </div>`;
+      statsBox.innerHTML =
+        statCard(orders.length, "Commandes") +
+        statCard(Store.formatFCFA(totalSpent), "Total dépensé") +
+        statCard(openTickets.length, "Réparations en cours") +
+        statCard(doneTickets.length, "Réparations terminées");
+    }
+
+    this.renderClientOrders(client, orders);
+    this.renderClientTickets(client, tickets);
+    this.renderClientInvoices(client, orders);
+    this.setClientTab(this.clientTab || "orders");
+  },
+
+  clientOrderStepper(order) {
+    const statusMap = {
+      NEW: { text: "Nouvelle commande reçue", step: 1, color: "text-blue-600" },
+      PROCESSING: { text: "En cours de préparation en atelier", step: 2, color: "text-amber-600" },
+      SHIPPED: { text: "En cours de livraison / Expédié", step: 3, color: "text-purple-600" },
+      DELIVERED: { text: "Livré avec succès", step: 4, color: "text-emerald-600" },
+      CANCELLED: { text: "Commande annulée", step: 0, color: "text-rose-600" }
+    };
+    const st = statusMap[order.orderStatus] || statusMap.NEW;
+    if (order.orderStatus === "CANCELLED") {
+      return `<span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 ${st.color}">${st.text}</span>`;
+    }
+    const steps = ["1. Reçue", "2. Préparation", "3. Livraison", "4. Livré"];
+    return `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 ${st.color}">${st.text}</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 sm:gap-2 my-4 text-center text-[11px] sm:text-xs">
+        ${steps.map((label, i) => `<div class="p-2 rounded-lg ${st.step >= i + 1 ? "bg-blue-600 text-white font-bold" : "bg-slate-100 text-slate-400"}">${label}</div>`).join("")}
+      </div>`;
+  },
+
+  clientTicketStepper(ticket) {
+    const statusMap = {
+      NEW: { text: "Demande enregistrée — en attente de rappel", step: 1, color: "text-blue-600" },
+      CONTACTED: { text: "Client contacté — rendez-vous fixé", step: 2, color: "text-indigo-600" },
+      IN_PROGRESS: { text: "Appareil en cours de réparation en atelier", step: 3, color: "text-amber-600" },
+      COMPLETED: { text: "Intervention terminée — appareil prêt", step: 4, color: "text-emerald-600" },
+      CANCELLED: { text: "Annulé", step: 0, color: "text-rose-600" }
+    };
+    const st = statusMap[ticket.status] || statusMap.NEW;
+    if (ticket.status === "CANCELLED") {
+      return `<span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 ${st.color}">${st.text}</span>`;
+    }
+    const steps = ["1. Reçu", "2. Contacté", "3. Réparation", "4. Prêt"];
+    return `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 ${st.color}">${st.text}</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 sm:gap-2 my-4 text-center text-[11px] sm:text-xs">
+        ${steps.map((label, i) => `<div class="p-2 rounded-lg ${st.step >= i + 1 ? "bg-amber-500 text-white font-bold" : "bg-slate-100 text-slate-400"}">${label}</div>`).join("")}
+      </div>`;
+  },
+
+  renderClientOrders(client, orders) {
+    const box = document.getElementById("client-pane-orders");
+    if (!box) return;
+    if (!orders || orders.length === 0) {
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+          <p class="text-4xl mb-3">📦</p>
+          <p class="font-black text-slate-900">Aucune commande pour le moment</p>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Vos commandes passées sur la boutique apparaîtront ici, avec leur suivi de livraison en temps réel.</p>
+          <a href="#shop" class="inline-block px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold transition">Découvrir la boutique</a>
+        </div>`;
+      return;
+    }
+
+    box.innerHTML = orders.map(order => {
+      const itemsHTML = (order.items || []).map(item => `
+        <div class="flex justify-between gap-3 text-sm py-1.5 border-b border-slate-50 last:border-0">
+          <span class="text-slate-700">${Store.escapeHtml(item.name)} <span class="text-slate-400">× ${item.quantity}</span></span>
+          <span class="font-mono text-slate-600 whitespace-nowrap">${Store.formatFCFA(item.price * item.quantity)}</span>
+        </div>`).join("");
+      const waMsg = `Bonjour MN SERVICE TECH, je demande des nouvelles de ma commande ${order.id} (statut : ${order.orderStatus}). Merci.`;
+      return `
+      <article class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-4 animate-fade-in">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="font-mono font-black text-slate-900">${Store.escapeHtml(order.id)}</h3>
+            <p class="text-xs text-slate-500">Commandée le ${Store.formatDate(order.date)} • Livraison : ${Store.escapeHtml(order.customer?.city || "")}</p>
+          </div>
+          <p class="font-mono font-black text-blue-900">${Store.formatFCFA(order.total)}</p>
+        </div>
+        ${this.clientOrderStepper(order)}
+        <div class="bg-slate-50 rounded-2xl p-4 mt-1">
+          ${itemsHTML}
+          <div class="flex justify-between text-xs text-slate-500 pt-2 gap-3 flex-wrap">
+            <span>Sous-total : ${Store.formatFCFA(order.subtotal)} + Livraison : ${Store.formatFCFA(order.shippingFee)}</span>
+            <span>Paiement : <strong>${Store.escapeHtml(order.paymentMethod)}</strong> (${order.paymentStatus === "PAID" ? "Payé" : "En attente"})</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-4">
+          ${order.orderStatus !== "CANCELLED" ? `
+          <button onclick="App.openInvoice('${order.id}')" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-bold transition">🧾 Facture PDF</button>` : `<span class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-600 text-sm font-bold">Commande annulée</span>`}
+          <a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">💬 Suivi WhatsApp</a>
+        </div>
+      </article>`;
+    }).join("");
+  },
+
+  renderClientTickets(client, tickets) {
+    const box = document.getElementById("client-pane-tickets");
+    if (!box) return;
+    if (!tickets || tickets.length === 0) {
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+          <p class="text-4xl mb-3">🔧</p>
+          <p class="font-black text-slate-900">Aucune réparation en cours</p>
+          <p class="text-sm text-slate-500 mt-1 mb-5">Vos demandes de dépannage et de maintenance apparaîtront ici avec leur avancement en atelier.</p>
+          <a href="#services" class="inline-block px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-sm font-bold transition">Ouvrir un dossier SAV</a>
+        </div>`;
+      return;
+    }
+
+    box.innerHTML = tickets.map(ticket => {
+      const waMsg = `Bonjour MN SERVICE TECH, je demande des nouvelles de ma réparation ${ticket.id} (${ticket.device}). Merci.`;
+      return `
+      <article class="bg-white rounded-3xl border border-amber-200 shadow-sm p-5 sm:p-6 mb-4 animate-fade-in">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="font-mono font-black text-slate-900">${Store.escapeHtml(ticket.id)}</h3>
+            <p class="text-xs text-slate-500">Ouvert le ${Store.formatDate(ticket.date)} • ${Store.escapeHtml(ticket.location || "")}</p>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">${Store.escapeHtml(ticket.type || "REPAIR")}</span>
+        </div>
+        ${this.clientTicketStepper(ticket)}
+        <div class="text-sm space-y-1.5 bg-slate-50 rounded-2xl p-4">
+          <p>🔧 Appareil : <strong class="text-slate-900">${Store.escapeHtml(ticket.device)}</strong></p>
+          <p>📝 Panne signalée : <span class="italic text-slate-700">${Store.escapeHtml(ticket.issue)}</span></p>
+        </div>
+        <div class="mt-4">
+          <a href="https://wa.me/${COMPANY_INFO.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="inline-block px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">💬 Contacter le technicien</a>
+        </div>
+      </article>`;
+    }).join("");
+  },
+
+  renderClientInvoices(client, orders) {
+    const box = document.getElementById("client-pane-invoices");
+    if (!box) return;
+    if (!orders || orders.length === 0) {
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+          <p class="text-4xl mb-3">🧾</p>
+          <p class="font-black text-slate-900">Aucune facture disponible</p>
+          <p class="text-sm text-slate-500 mt-1">Vos factures PDF seront disponibles ici dès votre première commande.</p>
+        </div>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr class="bg-slate-800 text-white uppercase text-xs tracking-wider text-left">
+                <th class="py-3 px-4">Facture</th>
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Montant</th>
+                <th class="py-3 px-4">Paiement</th>
+                <th class="py-3 px-4 text-right">Téléchargement</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${orders.map(order => `
+              <tr class="border-b border-slate-100">
+                <td class="py-3 px-4 font-mono font-bold text-slate-900">FAC-${Store.escapeHtml(order.id)}</td>
+                <td class="py-3 px-4 text-slate-600">${Store.formatDate(order.date)}</td>
+                <td class="py-3 px-4 font-mono font-bold text-blue-900 whitespace-nowrap">${Store.formatFCFA(order.total)}</td>
+                <td class="py-3 px-4 text-slate-600">${order.paymentStatus === "PAID" ? "✅ Payée" : "⏳ En attente"}</td>
+                <td class="py-3 px-4">
+                  <div class="flex justify-end gap-2">
+                    ${order.orderStatus !== "CANCELLED" ? `
+                    <button onclick="App.openInvoice('${order.id}')" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Aperçu</button>
+                    <button onclick="App.downloadInvoicePDF('${order.id}')" class="px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition">⬇ PDF</button>` : `<span class="text-xs text-rose-500 font-bold">Annulée</span>`}
+                  </div>
+                </td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="text-xs text-slate-400 mt-3">💡 Le bouton PDF ouvre la fenêtre d'impression du navigateur : choisissez « Enregistrer au format PDF » comme destination pour télécharger votre facture.</p>`;
+  },
+
+  renderClientAccount(client) {
+    const setVal = (id, value) => { const el = document.getElementById(id); if (el) el.value = value || ""; };
+    setVal("client-profile-name", client.fullName);
+    setVal("client-profile-phone", client.phone);
+    setVal("client-profile-email", client.email);
+    setVal("client-profile-city", client.city);
+    setVal("client-profile-address", client.address);
+  },
+
+  handleClientProfileSubmit(e) {
+    e.preventDefault();
+    const client = Store.getCurrentClient();
+    if (!client) return;
+    const fullName = document.getElementById("client-profile-name")?.value.trim();
+    const phone = document.getElementById("client-profile-phone")?.value.trim();
+    if (!fullName || !phone) {
+      this.showToast("Le nom et le téléphone sont obligatoires.", "warning");
+      return;
+    }
+    Store.updateClient(client.id, {
+      fullName,
+      phone,
+      city: document.getElementById("client-profile-city")?.value.trim(),
+      address: document.getElementById("client-profile-address")?.value.trim()
+    });
+    this.updateClientMenu();
+    this.renderClientSpace();
+    this.showToast("Vos coordonnées ont été mises à jour.");
+  },
+
+  handleClientPasswordSubmit(e) {
+    e.preventDefault();
+    const client = Store.getCurrentClient();
+    if (!client) return;
+    const current = document.getElementById("client-pwd-current")?.value || "";
+    const next = document.getElementById("client-pwd-new")?.value || "";
+    const confirm = document.getElementById("client-pwd-confirm")?.value || "";
+    if (next.length < 6) {
+      this.showToast("Le nouveau mot de passe doit contenir au moins 6 caractères.", "warning");
+      return;
+    }
+    if (next !== confirm) {
+      this.showToast("La confirmation ne correspond pas au nouveau mot de passe.", "warning");
+      return;
+    }
+    const result = Store.changeClientPassword(client.id, current, next);
+    if (result.error) {
+      this.showToast(result.error, "warning");
+      return;
+    }
+    e.target.reset();
+    this.showToast("Votre mot de passe a été mis à jour.");
+  },
+
+  prefillTicketForm() {
+    const client = Store.getCurrentClient();
+    if (!client) return;
+    const setIfEmpty = (id, value) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = value || "";
+    };
+    setIfEmpty("ticket-name", client.fullName);
+    setIfEmpty("ticket-phone", client.phone);
+    setIfEmpty("ticket-email", client.email);
+    setIfEmpty("ticket-location", client.city);
+  },
+
+  // === FACTURE CLIENT (APERÇU + TÉLÉCHARGEMENT PDF) ===
+
+  openInvoice(orderId) {
+    const client = Store.getCurrentClient();
+    if (!client) { this.openClientAuth("login"); return; }
+    const order = Store.getClientOrders(client.id).find(o => o.id === orderId);
+    if (!order) {
+      this.showToast("Facture introuvable pour cette commande.", "warning");
+      return;
+    }
+    this.currentInvoiceOrderId = order.id;
+    const preview = document.getElementById("invoice-preview");
+    if (preview) preview.innerHTML = this.generateInvoiceHTML(order);
+    const subtitle = document.getElementById("invoice-modal-subtitle");
+    if (subtitle) subtitle.textContent = `Facture FAC-${order.id} — ${Store.formatFCFA(order.total)}`;
+    const modal = document.getElementById("invoice-modal");
+    if (modal) modal.classList.remove("hidden");
+    this.updateScrollLock();
+  },
+
+  closeInvoiceModal() {
+    const modal = document.getElementById("invoice-modal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    this.updateScrollLock();
+  },
+
+  downloadInvoicePDF(orderId) {
+    const targetId = orderId || this.currentInvoiceOrderId;
+    if (!targetId) return;
+    const client = Store.getCurrentClient();
+    const order = client
+      ? Store.getClientOrders(client.id).find(o => o.id === targetId)
+      : Store.getOrders().find(o => o.id === targetId);
+    if (!order) return;
+    const root = document.getElementById("invoice-print-root");
+    if (!root) return;
+    root.innerHTML = this.generateInvoiceHTML(order);
+    document.body.classList.add("printing-invoice");
+    const cleanup = () => {
+      document.body.classList.remove("printing-invoice");
+      root.innerHTML = "";
+    };
+    window.addEventListener("afterprint", cleanup, { once: true });
+    setTimeout(() => window.print(), 60);
+    // Sécurité : si l'événement afterprint ne se déclenche pas (mobile)
+    setTimeout(cleanup, 30000);
+  },
+
+  generateInvoiceHTML(order) {
+    const PAYMENT_LABELS = {
+      WAVE: "Wave",
+      ORANGE_MONEY: "Orange Money",
+      MTN_MOMO: "MTN MoMo",
+      MOOV: "Moov Money",
+      CASH_ON_DELIVERY: "Espèces à la livraison",
+      BANK_TRANSFER: "Virement bancaire"
+    };
+    const STATUS_LABELS = {
+      NEW: "Nouvelle", PROCESSING: "En préparation", SHIPPED: "Expédiée",
+      DELIVERED: "Livrée", CANCELLED: "Annulée"
+    };
+    const client = order.clientId ? Store.getClientById(order.clientId) : null;
+    const formattedDate = new Date(order.date || Date.now()).toLocaleDateString("fr-FR", {
+      day: "2-digit", month: "long", year: "numeric"
+    });
+    const rowsHTML = (order.items || []).map((item, idx) => `
+          <tr class="border-b border-slate-200">
+            <td class="py-3 px-4 text-center font-semibold text-slate-500">${idx + 1}</td>
+            <td class="py-3 px-4 text-slate-800"><span class="font-bold">${Store.escapeHtml(item.name)}</span></td>
+            <td class="py-3 px-4 text-center text-slate-700">${item.quantity}</td>
+            <td class="py-3 px-4 text-right text-slate-700 font-mono">${Store.formatFCFA(item.price)}</td>
+            <td class="py-3 px-4 text-right text-slate-900 font-mono font-bold">${Store.formatFCFA(item.price * item.quantity)}</td>
+          </tr>`).join("");
+    const totalInWords = ProformaGenerator.numberToWordsFCFA(order.total);
+    const paymentLabel = PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod;
+
+    return `
+      <div id="printable-invoice" class="bg-white p-6 sm:p-10 max-w-4xl mx-auto border border-slate-300 rounded-lg shadow-sm text-slate-800 print:border-none print:shadow-none print:p-0">
+        <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-primary-600 pb-6 gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <img src="icons/logo-mark.svg" alt="MN SERVICE TECH" class="w-12 h-12 flex-shrink-0">
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">MN SERVICE TECH</h1>
+            </div>
+            <p class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Solutions Informatiques & Maintenance B2B/B2C</p>
+            <div class="mt-3 text-xs text-slate-600 space-y-1">
+              <p>📍 Yamoussoukro & Abidjan, Côte d'Ivoire</p>
+              <p>📞 Téléphone / WhatsApp : <strong>${Store.escapeHtml(COMPANY_INFO.phone)}</strong></p>
+              <p>✉️ Email : <strong>${Store.escapeHtml(COMPANY_INFO.email)}</strong></p>
+              <p class="text-slate-400">RCCM / NCC : ${Store.escapeHtml(COMPANY_INFO.ncc)}</p>
+            </div>
+          </div>
+          <div class="sm:text-right bg-slate-50 p-4 rounded-lg border border-slate-200 min-w-[240px]">
+            <span class="inline-block bg-blue-100 text-blue-800 font-bold px-3 py-1 rounded text-xs uppercase tracking-wide mb-2">FACTURE</span>
+            <p class="text-lg font-black text-slate-900 font-mono">FAC-${Store.escapeHtml(order.id)}</p>
+            <p class="text-xs text-slate-600 mt-1">Date : <span class="font-semibold text-slate-800">${formattedDate}</span></p>
+            <p class="text-xs text-slate-600">Statut : <span class="font-semibold text-slate-800">${Store.escapeHtml(STATUS_LABELS[order.orderStatus] || order.orderStatus)}</span></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 my-6 p-4 rounded-lg bg-slate-50 border border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase text-slate-400 tracking-wider">Émetteur :</span>
+            <p class="font-bold text-slate-900 text-sm mt-1">MN SERVICE TECH — Direction Commerciale</p>
+            <p class="text-xs text-slate-600">Vente de matériel informatique & interventions techniques</p>
+            <p class="text-xs text-slate-600">Yamoussoukro / Abidjan, Côte d'Ivoire</p>
+          </div>
+          <div>
+            <span class="text-xs font-bold uppercase text-blue-600 tracking-wider">Facturé à (Client) :</span>
+            <p class="font-bold text-slate-900 text-base mt-1">${Store.escapeHtml(order.customer?.fullName || "")}</p>
+            <p class="text-xs text-slate-600">📞 Tél : ${Store.escapeHtml(order.customer?.phone || "")}</p>
+            ${client?.email ? `<p class="text-xs text-slate-600">✉️ Email : ${Store.escapeHtml(client.email)}</p>` : ""}
+            <p class="text-xs text-slate-600">📍 ${Store.escapeHtml(order.customer?.city || (client ? client.city : ""))}${order.customer?.address ? " — " + Store.escapeHtml(order.customer.address) : ""}</p>
+            ${order.notes ? `<p class="text-xs text-slate-500 italic">Note de livraison : ${Store.escapeHtml(order.notes)}</p>` : ""}
+          </div>
+        </div>
+
+        <div class="overflow-x-auto mb-6">
+          <table class="w-full min-w-[600px] text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-800 text-white uppercase text-xs tracking-wider">
+                <th class="py-3 px-4 text-center w-12">N°</th>
+                <th class="py-3 px-4">Désignation</th>
+                <th class="py-3 px-4 text-center w-20">Qté</th>
+                <th class="py-3 px-4 text-right w-36">Prix Unitaire</th>
+                <th class="py-3 px-4 text-right w-36">Montant Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHTML}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-6 border-t-2 border-slate-200 pt-4">
+          <div class="text-xs text-slate-600 max-w-sm space-y-2">
+            <p class="italic text-slate-700 bg-amber-50 p-2 rounded border border-amber-200">
+              <strong>Arrêtée la présente facture à la somme de :</strong><br>
+              <span class="font-semibold text-slate-900 text-sm">${totalInWords}</span>
+            </p>
+            <div>
+              <p class="font-bold text-slate-800 mb-1">Modalités :</p>
+              <ul class="list-disc list-inside space-y-0.5 text-slate-600">
+                <li>Paiement par ${Store.escapeHtml(paymentLabel)} — statut : ${order.paymentStatus === "PAID" ? "Payée" : "En attente de paiement"}.</li>
+                <li>Matériel garanti conformément aux fiches constructeurs.</li>
+                <li>Facture générée depuis votre espace client MN SERVICE TECH.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="w-full sm:w-72 bg-slate-50 p-4 rounded-lg border border-slate-200 text-sm space-y-2">
+            <div class="flex justify-between text-slate-600">
+              <span>Sous-total articles :</span>
+              <span class="font-mono font-semibold">${Store.formatFCFA(order.subtotal)}</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Frais de livraison :</span>
+              <span class="font-mono font-semibold">${Store.formatFCFA(order.shippingFee)}</span>
+            </div>
+            <div class="flex justify-between text-base font-black text-blue-900 border-t border-slate-300 pt-2">
+              <span>NET À PAYER :</span>
+              <span class="font-mono">${Store.formatFCFA(order.total)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-8 mt-12 pt-6 border-t border-slate-200 text-xs">
+          <div class="text-center">
+            <p class="font-bold text-slate-700">Pour le Client</p>
+            <p class="text-slate-400 mt-1">${Store.escapeHtml(order.customer?.fullName || "")}</p>
+            <div class="h-20 border-b border-dashed border-slate-300 mt-4"></div>
+          </div>
+          <div class="text-center">
+            <p class="font-bold text-slate-700">Pour MN SERVICE TECH</p>
+            <p class="text-blue-700 font-semibold mt-1">La Direction Commerciale</p>
+            <div class="h-20 flex flex-col items-center justify-center mt-4">
+              <span class="inline-block border-2 border-blue-700 text-blue-700 px-4 py-1 rounded font-black tracking-widest uppercase rotate-[-6deg] opacity-80">
+                MN SERVICE TECH
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-4 border-t border-slate-200 flex flex-wrap justify-end gap-3 print:hidden">
+          <button onclick="App.downloadInvoicePDF('${order.id}')" class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-bold text-sm shadow flex items-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4h10z"></path></svg>
+            Imprimer / Télécharger en PDF
+          </button>
+        </div>
+      </div>`;
   },
 
   // === ESPACE ADMINISTRATEUR (BACK-OFFICE) ===
