@@ -3,7 +3,7 @@
 // ressources statiques locales en Stale-While-Revalidate.
 // Seules les requêtes same-origin sont mises en cache (les CDN/images
 // externes ne sont pas interceptées pour éviter les réponses opaques).
-const CACHE_NAME = 'mn-service-tech-v3';
+const CACHE_NAME = 'mn-service-tech-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
