@@ -195,3 +195,31 @@ code, .font-mono {
     page-break-inside: avoid;
   }
 }
+
+/* === ESPACE CLIENT : FACTURE PDF (zone d'impression dédiée) === */
+#invoice-print-root {
+  display: none;
+}
+
+@media print {
+  body.printing-invoice header,
+  body.printing-invoice footer,
+  body.printing-invoice main,
+  body.printing-invoice nav,
+  body.printing-invoice .modal-backdrop,
+  body.printing-invoice #toast-container,
+  body.printing-invoice .wa-float-btn {
+    display: none !important;
+  }
+
+  body.printing-invoice #invoice-print-root {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  #invoice-print-root,
+  #invoice-print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

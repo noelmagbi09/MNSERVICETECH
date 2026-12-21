@@ -132,6 +132,7 @@
           <a href="#services" data-nav="services" class="py-2 hover:text-blue-700 transition">Services & SAV</a>
           <a href="#b2b" data-nav="b2b" class="py-2 hover:text-blue-700 transition">Espace B2B / Devis</a>
           <a href="#tracking" data-nav="tracking" class="py-2 hover:text-blue-700 transition">Suivi Dossier</a>
+          <a href="#client" data-nav="client" class="py-2 hover:text-blue-700 transition flex items-center gap-1"><i class="bi bi-person-circle"></i><span id="client-nav-label">Espace Client</span></a>
           <a href="#admin" data-nav="admin" class="py-2 text-slate-400 hover:text-blue-600 transition flex items-center gap-1">
             <i class="bi bi-shield-lock"></i> Admin
           </a>
@@ -185,6 +186,7 @@
         <a href="#services" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">Services Techniques & Dépannage</a>
         <a href="#b2b" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">Espace Entreprises & Proforma</a>
         <a href="#tracking" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">Suivi Commande / Ticket</a>
+        <a href="#client" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">👤 <span id="client-nav-label-mobile">Espace Client</span></a>
         <a href="#admin" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg text-slate-500 hover:bg-slate-100">Accès Administrateur</a>
       </div>
 
@@ -839,6 +841,95 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
 
     </section>
 
+    <!-- ======================================================= -->
+    <!-- VUE : ESPACE CLIENT (#view-client)                       -->
+    <!-- ======================================================= -->
+    <section id="view-client" class="view-section hidden py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 print:hidden">
+
+      <!-- En-tête client -->
+      <div class="bg-gradient-to-r from-blue-900 to-blue-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg mb-6 print:hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+          <div class="flex items-center gap-4 min-w-0">
+            <div id="client-avatar" class="w-14 h-14 rounded-2xl bg-amber-500 text-slate-900 font-black text-2xl flex items-center justify-center flex-shrink-0">?</div>
+            <div class="min-w-0">
+              <p class="text-blue-200 text-xs font-bold uppercase tracking-wider">Espace Client</p>
+              <h2 id="client-welcome-name" class="text-xl sm:text-2xl font-black truncate">Bonjour</h2>
+              <p id="client-welcome-meta" class="text-blue-100 text-xs sm:text-sm truncate"></p>
+            </div>
+          </div>
+          <button onclick="App.logoutClient()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition flex items-center gap-2 flex-shrink-0">
+            <i class="bi bi-box-arrow-right"></i> Se déconnecter
+          </button>
+        </div>
+        <div id="client-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6"></div>
+      </div>
+
+      <!-- Onglets client -->
+      <div class="flex gap-2 overflow-x-auto pb-2 mb-5 -mx-1 px-1">
+        <button id="client-tab-btn-orders" onclick="App.setClientTab('orders')" class="px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition flex-shrink-0">📦 Mes commandes</button>
+        <button id="client-tab-btn-tickets" onclick="App.setClientTab('tickets')" class="px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition flex-shrink-0">🔧 Mes réparations</button>
+        <button id="client-tab-btn-invoices" onclick="App.setClientTab('invoices')" class="px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition flex-shrink-0">🧾 Mes factures</button>
+        <button id="client-tab-btn-account" onclick="App.setClientTab('account')" class="px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition flex-shrink-0">⚙️ Mon compte</button>
+      </div>
+
+      <div id="client-pane-orders"></div>
+      <div id="client-pane-tickets" class="hidden"></div>
+      <div id="client-pane-invoices" class="hidden"></div>
+
+      <!-- Mon compte -->
+      <div id="client-pane-account" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form onsubmit="App.handleClientProfileSubmit(event)" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-black text-slate-900 text-lg">Mes coordonnées</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom complet</label>
+              <input type="text" id="client-profile-name" autocomplete="name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Téléphone / WhatsApp</label>
+              <input type="tel" id="client-profile-phone" autocomplete="tel" inputmode="tel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email (compte)</label>
+              <input type="email" id="client-profile-email" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-500 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Ville / Commune</label>
+              <input type="text" id="client-profile-city" placeholder="Ex: Yamoussoukro ou Abidjan (Cocody)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Adresse de livraison</label>
+              <textarea id="client-profile-address" rows="2" placeholder="Quartier, repère, domicile..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm"></textarea>
+            </div>
+            <button type="submit" class="w-full px-4 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm transition active:scale-[0.99]">Enregistrer les modifications</button>
+          </form>
+
+          <div class="space-y-6">
+            <form onsubmit="App.handleClientPasswordSubmit(event)" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+              <h3 class="font-black text-slate-900 text-lg">Changer mon mot de passe</h3>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Mot de passe actuel</label>
+                <input type="password" id="client-pwd-current" required autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nouveau mot de passe</label>
+                <input type="password" id="client-pwd-new" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Confirmer le nouveau mot de passe</label>
+                <input type="password" id="client-pwd-confirm" required autocomplete="new-password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+              <button type="submit" class="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition active:scale-[0.99]">Mettre à jour le mot de passe</button>
+            </form>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800">
+              🔒 <strong>Version démo locale :</strong> votre compte, vos commandes et vos factures sont conservés uniquement dans ce navigateur (localStorage) — aucun serveur n'est utilisé. Pour une utilisation réelle avec synchronisation multi-appareils, un backend sera nécessaire.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
 
     <!-- ======================================================= -->
     <!-- VUE 6 : ESPACE ADMINISTRATEUR (BACK-OFFICE) (#view-admin) -->
@@ -1150,6 +1241,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <li><a href="#services" class="hover:text-white transition">Dépannage & SAV</a></li>
             <li><a href="#b2b" class="hover:text-white transition">Facture Proforma B2B</a></li>
             <li><a href="#tracking" class="hover:text-white transition">Suivi de dossier</a></li>
+            <li><a href="#client" class="hover:text-white transition">Espace Client</a></li>
           </ul>
         </div>
 
@@ -1403,6 +1495,96 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
   <!-- ======================================================= -->
   <!-- MODAL 6 : AJOUT PRODUIT PAR L'ADMIN -->
   <!-- ======================================================= -->
+  <!-- ========================================== -->
+  <!-- MODALE ESPACE CLIENT : CONNEXION / INSCRIPTION -->
+  <!-- ========================================== -->
+  <div id="client-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto shadow-2xl p-6 sm:p-8 animate-fade-in">
+      <div class="flex justify-between items-start mb-5">
+        <div>
+          <h3 class="text-xl font-black text-slate-900">👤 Espace Client</h3>
+          <p class="text-xs text-slate-500 mt-1">Suivez vos commandes, réparations et factures</p>
+        </div>
+        <button onclick="App.closeClientAuth()" class="text-slate-400 hover:text-slate-600 text-2xl" aria-label="Fermer">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 mb-5">
+        <button type="button" id="auth-tab-login" onclick="App.switchAuthTab('login')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition">Connexion</button>
+        <button type="button" id="auth-tab-register" onclick="App.switchAuthTab('register')" class="px-4 py-2.5 rounded-xl text-sm font-bold transition">Créer un compte</button>
+      </div>
+
+      <p id="client-auth-error" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold"></p>
+
+      <form id="client-login-form" onsubmit="App.handleClientLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email</label>
+          <input type="email" id="client-login-email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.ci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Mot de passe</label>
+          <input type="password" id="client-login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <button type="submit" class="w-full px-4 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow transition active:scale-[0.99]">Se connecter</button>
+        <p class="text-xs text-slate-500 text-center">Pas encore de compte ? <button type="button" onclick="App.switchAuthTab('register')" class="font-bold text-blue-700 hover:underline">Créer un compte gratuit</button></p>
+      </form>
+
+      <form id="client-register-form" onsubmit="App.handleClientRegister(event)" class="space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom complet *</label>
+          <input type="text" id="client-register-name" required autocomplete="name" placeholder="Ex: Kouassi Paul" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Email *</label>
+          <input type="email" id="client-register-email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.ci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Téléphone / WhatsApp *</label>
+          <input type="tel" id="client-register-phone" required autocomplete="tel" inputmode="tel" placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Ville / Commune</label>
+          <input type="text" id="client-register-city" placeholder="Ex: Yamoussoukro ou Abidjan (Cocody)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Adresse de livraison</label>
+          <textarea id="client-register-address" rows="2" placeholder="Quartier, repère, domicile..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Mot de passe *</label>
+          <input type="password" id="client-register-password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Confirmer le mot de passe *</label>
+          <input type="password" id="client-register-confirm" required autocomplete="new-password" placeholder="Répétez le mot de passe" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+        </div>
+        <button type="submit" class="w-full px-4 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm shadow transition active:scale-[0.99]">Créer mon compte</button>
+        <p class="text-[11px] text-slate-400 text-center">Démo locale : vos données restent dans ce navigateur.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODALE FACTURE CLIENT (APERÇU + PDF)        -->
+  <!-- ========================================== -->
+  <div id="invoice-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 modal-backdrop print:hidden">
+    <div class="bg-slate-200 rounded-3xl max-w-4xl w-full max-h-[94dvh] overflow-y-auto shadow-2xl animate-fade-in">
+      <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 bg-slate-800 text-white rounded-t-3xl print:hidden">
+        <div>
+          <h3 class="font-black text-base sm:text-lg">🧾 Ma facture</h3>
+          <p id="invoice-modal-subtitle" class="text-xs text-slate-300">Aperçu — téléchargez le PDF pour conserver ou imprimer votre facture.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="App.downloadInvoicePDF()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4h10z"></path></svg>
+            Télécharger le PDF
+          </button>
+          <button onclick="App.closeInvoiceModal()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition">Fermer</button>
+        </div>
+      </div>
+      <div id="invoice-preview" class="p-3 sm:p-6"></div>
+    </div>
+  </div>
+
   <div id="admin-add-product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
     <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl p-6 animate-fade-in">
       <div class="flex justify-between items-center mb-4 pb-3 border-b">
@@ -1485,6 +1667,10 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
   <!-- CONTENEUR DES NOTIFICATIONS TOAST -->
   <!-- ========================================== -->
   <div id="toast-container" class="print:hidden"></div>
+
+
+  <!-- Zone d'impression dédiée aux factures clients (PDF) -->
+  <div id="invoice-print-root" aria-hidden="true"></div>
 
 
   <!-- SCRIPTS APPLICATION -->

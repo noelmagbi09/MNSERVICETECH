@@ -12,6 +12,8 @@ const Store = {
     ORDERS: "mn_orders_v1",
     TICKETS: "mn_tickets_v1",
     QUOTES: "mn_quotes_v1",
+    CLIENTS: "mn_clients_v1",
+    CLIENT_SESSION: "mn_client_session_v1",
     ADMIN_AUTH: "mn_admin_auth_v1"
   },
 
@@ -132,6 +134,9 @@ const Store = {
 
     if (!localStorage.getItem(this.KEYS.QUOTES)) {
       localStorage.setItem(this.KEYS.QUOTES, JSON.stringify([]));
+    }
+    if (!localStorage.getItem(this.KEYS.CLIENTS)) {
+      localStorage.setItem(this.KEYS.CLIENTS, JSON.stringify([]));
     }
   },
 
@@ -351,6 +356,7 @@ const Store = {
       id: orderNumber,
       date: new Date().toISOString(),
       customer: orderData.customer,
+      clientId: orderData.clientId || "",
       items: orderData.items,
       subtotal: orderData.subtotal,
       shippingFee: orderData.shippingFee || 0,
@@ -415,6 +421,7 @@ const Store = {
       clientName: ticketData.clientName,
       phone: ticketData.phone,
       email: ticketData.email || "",
+      clientId: ticketData.clientId || "",
       device: ticketData.device,
       location: ticketData.location,
       issue: ticketData.issue,
@@ -474,6 +481,158 @@ const Store = {
     quotes.unshift(newQuote);
     this.saveQuotes(quotes);
     return newQuote;
+  },
+
+  // === COMPTES CLIENTS (ESPACE CLIENT) ===
+  // Démo locale : les comptes et la session sont conservés dans le
+  // navigateur (localStorage). Mot de passe haché simplement (non chiffré).
+
+  hashPassword(password) {
+    const s = String(password || "");
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) {
+      h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    }
+    return "h" + h.toString(36);
+  },
+
+  // Clé de comparaison d'un numéro : les 10 derniers chiffres
+  // (le préfixe pays +225 et les espaces/formatage sont ignorés).
+  phoneKey(phone) {
+    const digits = String(phone || "").replace(/\D/g, "");
+    if (!digits) return "";
+    return digits.length > 10 ? digits.slice(-10) : digits;
+  },
+
+  getClients() {
+    try {
+      return JSON.parse(localStorage.getItem(this.KEYS.CLIENTS)) || [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveClients(clients) {
+    localStorage.setItem(this.KEYS.CLIENTS, JSON.stringify(clients));
+  },
+
+  getClientById(id) {
+    return this.getClients().find(c => c.id === id) || null;
+  },
+
+  getCurrentClient() {
+    const id = localStorage.getItem(this.KEYS.CLIENT_SESSION);
+    if (!id) return null;
+    const client = this.getClientById(id);
+    if (!client) {
+      localStorage.removeItem(this.KEYS.CLIENT_SESSION);
+      return null;
+    }
+    return client;
+  },
+
+  // Rattache au compte les commandes (même téléphone) et les tickets
+  // (même téléphone ou même email) passés en invité avant l'inscription.
+  linkClientData(client) {
+    const key = this.phoneKey(client.phone);
+    const email = String(client.email || "").toLowerCase();
+    let linkedOrders = 0;
+    let linkedTickets = 0;
+
+    const orders = this.getOrders();
+    let ordersChanged = false;
+    orders.forEach(o => {
+      if (!o.clientId && key && o.customer && this.phoneKey(o.customer.phone) === key) {
+        o.clientId = client.id;
+        linkedOrders++;
+        ordersChanged = true;
+      }
+    });
+    if (ordersChanged) this.saveOrders(orders);
+
+    const tickets = this.getTickets();
+    let ticketsChanged = false;
+    tickets.forEach(t => {
+      const samePhone = key && this.phoneKey(t.phone) === key;
+      const sameEmail = email && String(t.email || "").toLowerCase() === email;
+      if (!t.clientId && (samePhone || sameEmail)) {
+        t.clientId = client.id;
+        linkedTickets++;
+        ticketsChanged = true;
+      }
+    });
+    if (ticketsChanged) this.saveTickets(tickets);
+
+    return { orders: linkedOrders, tickets: linkedTickets };
+  },
+
+  registerClient(data) {
+    const clients = this.getClients();
+    const email = String(data.email || "").trim().toLowerCase();
+    if (clients.some(c => c.email === email)) {
+      return { error: "Un compte existe déjà avec cet email. Connectez-vous plutôt." };
+    }
+    const client = {
+      id: "CLI-" + Date.now().toString().slice(-6) + Math.floor(Math.random() * 90 + 10),
+      fullName: String(data.fullName || "").trim(),
+      email,
+      phone: String(data.phone || "").trim(),
+      city: String(data.city || "").trim(),
+      address: String(data.address || "").trim(),
+      passwordHash: this.hashPassword(data.password),
+      createdAt: new Date().toISOString()
+    };
+    clients.push(client);
+    this.saveClients(clients);
+    const linked = this.linkClientData(client);
+    localStorage.setItem(this.KEYS.CLIENT_SESSION, client.id);
+    return { client, linked };
+  },
+
+  loginClient(email, password) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const client = this.getClients().find(c => c.email === cleanEmail);
+    if (!client || client.passwordHash !== this.hashPassword(password)) return null;
+    localStorage.setItem(this.KEYS.CLIENT_SESSION, client.id);
+    const linked = this.linkClientData(client);
+    return { client, linked };
+  },
+
+  logoutClient() {
+    localStorage.removeItem(this.KEYS.CLIENT_SESSION);
+  },
+
+  updateClient(id, fields) {
+    const clients = this.getClients();
+    const client = clients.find(c => c.id === id);
+    if (!client) return null;
+    ["fullName", "phone", "city", "address"].forEach(key => {
+      if (fields[key] !== undefined) client[key] = String(fields[key] || "").trim();
+    });
+    this.saveClients(clients);
+    return client;
+  },
+
+  changeClientPassword(id, currentPassword, newPassword) {
+    const clients = this.getClients();
+    const client = clients.find(c => c.id === id);
+    if (!client) return { error: "Compte introuvable." };
+    if (client.passwordHash !== this.hashPassword(currentPassword)) {
+      return { error: "Le mot de passe actuel est incorrect." };
+    }
+    client.passwordHash = this.hashPassword(newPassword);
+    this.saveClients(clients);
+    return { client };
+  },
+
+  getClientOrders(clientId) {
+    if (!clientId) return [];
+    return this.getOrders().filter(o => o.clientId === clientId);
+  },
+
+  getClientTickets(clientId) {
+    if (!clientId) return [];
+    return this.getTickets().filter(t => t.clientId === clientId);
   },
 
   // === ADMIN AUTHENTICATION ===
