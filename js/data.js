@@ -532,3 +532,66 @@ const CITIES_SHIPPING = [
   { name: "Bouaké, Daloa, San Pedro, Korhogo", fee: 3500, delay: "Expédition car / colis sous 24-48h" },
   { name: "Autre ville de l'intérieur (Côte d'Ivoire)", fee: 4000, delay: "Expédition sécurisée sous 48h" }
 ];
+
+// Questions fréquentes affichées dans la page Assistance.
+// Token {{WA}} remplacé par un lien WhatsApp au rendu.
+const FAQ_DATA = [
+  {
+    category: "Commandes & Livraison",
+    icon: "🚚",
+    items: [
+      { q: "Comment passer une commande ?", a: "Ajoutez vos articles au panier, cliquez sur « Commander », renseignez vos coordonnées et choisissez le mode de paiement. Vous recevez immédiatement un numéro de commande (MN-2026-XXXX) pour le suivi. La création d'un compte (Espace Client) est facultative mais recommandée pour retrouver vos commandes et factures." },
+      { q: "Quels sont les frais et délais de livraison ?", a: "Yamoussoukro : 1 000 FCFA, livraison express en ville. Abidjan : 1 500 FCFA (Cocody, Plateau, Marcory, Treichville — le jour même) ou 2 000 FCFA (Yopougon, Abobo, Koumassi, Port-Bouët — sous 24h). Intérieur du pays : 3 500 à 4 000 FCFA, expédition sous 24-48h." },
+      { q: "Comment suivre ma commande ?", a: "Dans la page « Suivi Dossier » avec votre numéro de commande (MN-2026-XXXX), dans votre Espace Client si vous êtes connecté, ou demandez simplement le numéro à l'assistant en bas à droite du site." },
+      { q: "Puis-je retirer ma commande à l'atelier ?", a: "Oui, le retrait est possible à Yamoussoukro ou à Abidjan sur rendez-vous. Contactez-nous sur WhatsApp {{WA}} pour convenir de l'horaire." }
+    ]
+  },
+  {
+    category: "Paiements",
+    icon: "💳",
+    items: [
+      { q: "Quels moyens de paiement acceptez-vous ?", a: "Wave, Orange Money, MTN MoMo, espèces à la livraison, et virement bancaire pour les entreprises (B2B). Les prix affichés sont en Francs CFA (XOF)." },
+      { q: "Puis-je payer à la livraison ?", a: "Oui, l'option « Paiement à la livraison » est disponible : vous ne payez qu'à la réception de vos articles. Pour les paiements mobiles prépayés, vous recevez la confirmation immédiatement après la commande." },
+      { q: "Proposez-vous le paiement en plusieurs fois ?", a: "Pour les entreprises, nos devis proforma prévoient un acompte de 50 % à la commande et le solde à la livraison. Pour un aménagement particulier, contactez-nous sur WhatsApp {{WA}}." }
+    ]
+  },
+  {
+    category: "Garanties & Retours",
+    icon: "🛡️",
+    items: [
+      { q: "Quelle garantie couvre les ordinateurs neufs ?", a: "Les produits neufs scellés bénéficient de 12 mois de garantie constructeur ou atelier selon la fiche produit (écran, clavier, batterie selon conditions constructeur)." },
+      { q: "Et pour le matériel reconditionné / occasion ?", a: "Nos occasions sont testées et certifiées Grade A ou B, avec 6 mois de garantie atelier. L'état exact (grade, batterie) est indiqué sur chaque fiche produit." },
+      { q: "Comment faire jouer la garantie ?", a: "Ouvrez un dossier SAV (page Services & SAV) ou contactez-nous sur WhatsApp {{WA}} avec votre numéro de commande. Diagnostic sous 24h à 48h." },
+      { q: "Puis-je retourner un article ?", a: "Oui, tout article non utilisé peut être retourné sous 7 jours. Contactez-nous sur WhatsApp {{WA}} avec votre numéro de commande, nous organisons la reprise." }
+    ]
+  },
+  {
+    category: "SAV & Réparations",
+    icon: "🔧",
+    items: [
+      { q: "Comment ouvrir un dossier de réparation ?", a: "Remplissez le formulaire « Ouvrir un Dossier de Réparation / SAV » dans la page Services & SAV, ou écrivez-nous sur WhatsApp {{WA}}. Un technicien vous rappelle sous 2 heures ouvrées avec un devis indicatif." },
+      { q: "Combien coûte un diagnostic ?", a: "Diagnostic PC : 10 000 FCFA (indicatif). Imprimantes : 15 000 FCFA. Réseaux d'entreprise : devis gratuit sous 24h. Le coût définitif dépend de la panne et des pièces nécessaires — aucun travail n'est facturé sans votre accord." },
+      { q: "Puis-je suivre ma réparation en direct ?", a: "Oui : page « Suivi Dossier » avec votre numéro de ticket (TKT-2026-XXX), dans votre Espace Client, ou directement auprès de l'assistant du site en lui donnant votre numéro de ticket." }
+    ]
+  },
+  {
+    category: "Dépannage rapide",
+    icon: "🛠️",
+    items: [
+      { q: "Mon ordinateur a l'écran noir à l'allumage", a: "1) Branchez le chargeur et attendez 15 minutes (batterie vide). 2) Débranchez tous les périphériques USB. 3) Maintenez le bouton power 10 secondes, puis rallumez. 4) Écoutez les bips éventuels. Si l'écran reste noir, déposez l'appareil à l'atelier : bouton « Ouvrir un dossier SAV » ci-dessus." },
+      { q: "Mon PC est devenu très lent", a: "Redémarrez complètement, libérez de l'espace disque (10 % minimum), mettez l'antivirus à jour et faites un scan complet. Si la lenteur persiste, le passage à un SSD ou un nettoyage logiciel par nos techniciens règle la plupart des cas." },
+      { q: "Mon imprimante n'imprime plus", a: "Vérifiez le papier et le niveau d'encre/toner, retirez tout bourrage (appareil éteint), redémarrez l'imprimante et l'ordinateur, puis relancez l'impression test. Pour le Wi-Fi ou les bourrages répétés, notre atelier intervient sur Epson, Canon et HP." },
+      { q: "Je n'ai plus de connexion Wi-Fi ou Internet", a: "Redémarrez la box (30 secondes débranchée), vérifiez les voyants et les câbles, puis reconnectez votre appareil. Pour les entreprises, nous câblons et configurons réseaux RJ45 et bornes Wi-Fi longue portée — devis gratuit sous 24h via WhatsApp {{WA}}." }
+    ]
+  },
+  {
+    category: "Entreprises & B2B",
+    icon: "🏢",
+    items: [
+      { q: "Comment obtenir une facture proforma officielle ?", a: "Utilisez le générateur dans la page « Espace B2B / Devis » : document A4 imprimable en FCFA avec le montant en lettres, vos RCCM/NCC, parfait pour les dossiers d'achat des écoles et administrations." },
+      { q: "Proposez-vous des contrats de maintenance ?", a: "Oui, pour écoles, PME et administrations : visites mensuelles de contrôle, intervention d'urgence sous 4 heures, matériel de prêt et rapport d'audit trimestriel. Forfait mensuel ou annuel adapté — demandez une étude sur WhatsApp {{WA}}." },
+      { q: "Équipez-vous des salles informatiques complètes ?", a: "Oui : parcs d'ordinateurs et imprimantes réseau clés en main, configuration et mise en service incluses. Envoyez-nous votre besoin sur WhatsApp {{WA}}, devis sous 24h." }
+    ]
+  }
+];
+

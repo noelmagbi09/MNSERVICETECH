@@ -133,6 +133,7 @@
           <a href="#b2b" data-nav="b2b" class="py-2 hover:text-blue-700 transition">Espace B2B / Devis</a>
           <a href="#tracking" data-nav="tracking" class="py-2 hover:text-blue-700 transition">Suivi Dossier</a>
           <a href="#client" data-nav="client" class="py-2 hover:text-blue-700 transition flex items-center gap-1"><i class="bi bi-person-circle"></i><span id="client-nav-label">Espace Client</span></a>
+          <a href="#assistance" data-nav="assistance" class="py-2 hover:text-blue-700 transition flex items-center gap-1"><i class="bi bi-headset"></i> Assistance</a>
           <a href="#admin" data-nav="admin" class="py-2 text-slate-400 hover:text-blue-600 transition flex items-center gap-1">
             <i class="bi bi-shield-lock"></i> Admin
           </a>
@@ -187,6 +188,7 @@
         <a href="#b2b" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">Espace Entreprises & Proforma</a>
         <a href="#tracking" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">Suivi Commande / Ticket</a>
         <a href="#client" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">👤 <span id="client-nav-label-mobile">Espace Client</span></a>
+        <a href="#assistance" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg hover:bg-blue-50 hover:text-blue-700">🎧 Assistance & FAQ</a>
         <a href="#admin" onclick="document.getElementById('mobile-nav-menu').classList.add('hidden')" class="block px-3 py-2 rounded-lg text-slate-500 hover:bg-slate-100">Accès Administrateur</a>
       </div>
 
@@ -931,6 +933,125 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
     </section>
 
 
+
+    <!-- ======================================================= -->
+    <!-- VUE : ASSISTANCE INTELLIGENTE (#view-assistance)         -->
+    <!-- ======================================================= -->
+    <section id="view-assistance" class="view-section hidden py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 print:hidden">
+
+      <!-- En-tête assistance -->
+      <div class="bg-gradient-to-r from-blue-900 to-blue-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg mb-6">
+        <p class="text-blue-200 text-xs font-bold uppercase tracking-wider">Assistance intelligente</p>
+        <h2 class="text-2xl sm:text-3xl font-black mt-2">Une question ? Nous répondons tout de suite.</h2>
+        <p class="text-blue-100 text-sm mt-2 max-w-2xl">Chatbot automatique, FAQ informatique, assistance WhatsApp et support technique — choisissez le moyen le plus rapide.</p>
+        <div class="flex flex-wrap gap-2 mt-5">
+          <button onclick="App.openChatbot()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-sm font-bold transition active:scale-[0.98]">🤖 Discuter avec l'assistant</button>
+          <a href="https://wa.me/2250546428848?text=Bonjour%20MN%20SERVICE%20TECH%2C%20j%27ai%20besoin%20d%27aide." target="_blank" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition active:scale-[0.98]">💬 WhatsApp direct</a>
+          <a href="#services" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition active:scale-[0.98]">🔧 Support technique SAV</a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+
+        <!-- FAQ informatique -->
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3 justify-between mb-4">
+            <h3 class="font-black text-slate-900 text-lg">❓ FAQ informatique</h3>
+            <div class="relative sm:w-72">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm" aria-hidden="true">🔎</span>
+              <input id="faq-search" type="search" oninput="App.filterFaq(this.value)" placeholder="Rechercher (ex : garantie, livraison…)" aria-label="Rechercher dans la FAQ" class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+            </div>
+          </div>
+          <div id="faq-list"></div>
+        </div>
+
+        <!-- Sidebar assistance -->
+        <div class="space-y-6">
+          <div class="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-3xl p-6 text-white shadow-lg">
+            <p class="text-3xl mb-2" aria-hidden="true">💬</p>
+            <h3 class="font-black text-lg">Assistance WhatsApp</h3>
+            <p class="text-emerald-100 text-sm mt-1">Un humain, pas un robot : réponse rapide aux heures d'ouverture (Lun – Sam, 08h00 – 18h30).</p>
+            <p class="font-mono font-bold mt-3">+225 05 46 42 88 48</p>
+            <a href="https://wa.me/2250546428848?text=Bonjour%20MN%20SERVICE%20TECH%2C%20j%27ai%20besoin%20d%27aide." target="_blank" class="block mt-4 text-center px-4 py-3 rounded-xl bg-white text-emerald-700 font-bold text-sm hover:bg-emerald-50 transition active:scale-[0.99]">Écrire sur WhatsApp</a>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
+            <h3 class="font-black text-slate-900 text-lg mb-1">🔧 Support technique</h3>
+            <p class="text-sm text-slate-500 mb-4">Dépannage, suivi de dossier et espace personnel :</p>
+            <div class="space-y-2">
+              <a href="#services" class="flex items-center justify-between px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-bold hover:bg-amber-100 transition">Ouvrir un dossier SAV <span aria-hidden="true">→</span></a>
+              <a href="#tracking" class="flex items-center justify-between px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm font-bold hover:bg-blue-100 transition">Suivre ma commande / mon ticket <span aria-hidden="true">→</span></a>
+              <a href="#client" class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-bold hover:bg-slate-100 transition">Mon espace client <span aria-hidden="true">→</span></a>
+              <a href="tel:+2250546428848" class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-bold hover:bg-slate-100 transition">Appeler le +225 05 46 42 88 48 <span aria-hidden="true">→</span></a>
+            </div>
+            <p class="text-xs text-slate-400 mt-4">✉️ noelmagbi09@gmail.com • Lun – Sam : 08h00 – 18h30</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulaire de réclamation -->
+      <div id="complaint-form-card" class="mt-6 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden scroll-mt-28">
+        <div class="grid grid-cols-1 lg:grid-cols-3">
+          <form onsubmit="App.handleComplaintSubmit(event)" class="lg:col-span-2 p-6 sm:p-8 space-y-4">
+            <div>
+              <h3 class="font-black text-slate-900 text-xl">📩 Formulaire de réclamation</h3>
+              <p class="text-sm text-slate-500 mt-1">Un problème avec une commande, une réparation ou un service ? Décrivez-le nous : chaque réclamation reçoit un numéro de suivi et un retour sous 24h ouvrées.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-name">Nom complet *</label>
+                <input type="text" id="complaint-name" required autocomplete="name" placeholder="Ex: Kouassi Paul" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-phone">Téléphone / WhatsApp *</label>
+                <input type="tel" id="complaint-phone" required autocomplete="tel" inputmode="tel" placeholder="Ex: +225 07 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-email">Email</label>
+                <input type="email" id="complaint-email" autocomplete="email" inputmode="email" placeholder="vous@exemple.ci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-reference">N° de commande ou ticket (optionnel)</label>
+                <input type="text" id="complaint-reference" placeholder="Ex: MN-2026-1001 ou TKT-2026-081" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-subject">Objet de la réclamation *</label>
+              <select id="complaint-subject" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm bg-white">
+                <option value="Retard ou problème de livraison">Retard ou problème de livraison</option>
+                <option value="Produit défectueux / en panne">Produit défectueux / en panne</option>
+                <option value="Facturation ou paiement">Facturation ou paiement</option>
+                <option value="Garantie / SAV">Garantie / SAV</option>
+                <option value="Qualité du service / accueil">Qualité du service / accueil</option>
+                <option value="Autre demande">Autre demande</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase mb-1" for="complaint-message">Votre message *</label>
+              <textarea id="complaint-message" required rows="4" placeholder="Décrivez le problème rencontré (date, produit ou service concerné, ce que vous attendez)…" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm"></textarea>
+            </div>
+            <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow transition active:scale-[0.99]">Envoyer ma réclamation</button>
+          </form>
+
+          <aside class="bg-rose-50 border-t lg:border-t-0 lg:border-l border-rose-100 p-6 sm:p-8">
+            <h4 class="font-black text-rose-900">Que se passe-t-il ensuite ?</h4>
+            <ol class="mt-4 space-y-4 text-sm text-rose-800">
+              <li class="flex gap-3"><span class="font-black text-rose-500">1.</span><span>📨 Votre réclamation reçoit un numéro de suivi <strong>REC-2026-XXXX</strong> affiché à l'écran.</span></li>
+              <li class="flex gap-3"><span class="font-black text-rose-500">2.</span><span>📞 Un responsable vous rappelle sous <strong>24h ouvrées</strong> au numéro indiqué.</span></li>
+              <li class="flex gap-3"><span class="font-black text-rose-500">3.</span><span>✅ Le dossier est suivi dans notre espace interne jusqu'à résolution complète.</span></li>
+            </ol>
+            <div class="mt-6 p-4 rounded-2xl bg-white border border-rose-200 text-xs text-rose-700">
+              ⚡ <strong>En urgence ?</strong> Pour un blocage immédiat (livraison en cours, appareil indispensable), appelez le <strong>+225 05 46 42 88 48</strong> ou écrivez sur WhatsApp.
+            </div>
+          </aside>
+        </div>
+      </div>
+
+    </section>
+
+
     <!-- ======================================================= -->
     <!-- VUE 6 : ESPACE ADMINISTRATEUR (BACK-OFFICE) (#view-admin) -->
     <!-- ======================================================= -->
@@ -1101,6 +1222,9 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
           <button id="btn-admin-tab-quotes" onclick="App.setAdminTab('quotes')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border hover:bg-slate-50 transition">
             Devis B2B Proforma
           </button>
+          <button id="btn-admin-tab-complaints" onclick="App.setAdminTab('complaints')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border hover:bg-slate-50 transition flex items-center gap-1.5">
+            Réclamations <span id="admin-complaints-badge" class="hidden bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+          </button>
           <button id="btn-admin-tab-settings" onclick="App.setAdminTab('settings')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border hover:bg-slate-50 transition">
             Paramètres & Reset
           </button>
@@ -1192,6 +1316,28 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
         </div>
 
         <!-- Contenu Onglet 5: Paramètres & Reset -->
+        <div id="admin-tab-complaints" class="hidden bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="p-4 border-b border-slate-100 flex justify-between items-center gap-3">
+            <h3 class="font-bold text-sm text-slate-900">Réclamations Clients</h3>
+            <span class="text-xs text-slate-400">Traitées sous 24h ouvrées</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b">
+                  <th class="p-3">N° Réclamation</th>
+                  <th class="p-3">Client & Contact</th>
+                  <th class="p-3">Objet & Message</th>
+                  <th class="p-3">Référence</th>
+                  <th class="p-3">État</th>
+                  <th class="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-complaints-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div id="admin-tab-settings" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
           <div>
             <h3 class="font-bold text-base text-slate-900">Maintenance des Données Démo</h3>
@@ -1242,6 +1388,7 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
             <li><a href="#b2b" class="hover:text-white transition">Facture Proforma B2B</a></li>
             <li><a href="#tracking" class="hover:text-white transition">Suivi de dossier</a></li>
             <li><a href="#client" class="hover:text-white transition">Espace Client</a></li>
+            <li><a href="#assistance" class="hover:text-white transition">Assistance & FAQ</a></li>
           </ul>
         </div>
 
@@ -1585,6 +1732,13 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
     </div>
   </div>
 
+  <!-- ========================================== -->
+  <!-- MODALE CONFIRMATION RÉCLAMATION             -->
+  <!-- ========================================== -->
+  <div id="complaint-success-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl animate-fade-in max-h-[92dvh] overflow-y-auto" id="complaint-success-content"></div>
+  </div>
+
   <div id="admin-add-product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop print:hidden">
     <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl p-6 animate-fade-in">
       <div class="flex justify-between items-center mb-4 pb-3 border-b">
@@ -1670,6 +1824,33 @@ Livraison demandée pour la rentrée scolaire à Yamoussoukro." class="w-full px
 
 
   <!-- Zone d'impression dédiée aux factures clients (PDF) -->
+  <!-- ========================================== -->
+  <!-- ASSISTANT VIRTUEL (CHATBOT)                 -->
+  <!-- ========================================== -->
+  <button id="chat-fab" onclick="App.toggleChatbot()" aria-label="Ouvrir l'assistant MN SERVICE TECH" class="chat-fab w-14 h-14 rounded-full bg-blue-700 hover:bg-blue-800 text-white shadow-xl flex items-center justify-center text-2xl transition hover:scale-105 active:scale-95 print:hidden">
+    <span aria-hidden="true">🤖</span>
+    <span id="chat-fab-badge" class="absolute -top-1 -right-1 bg-rose-600 text-white text-[11px] font-black w-5 h-5 rounded-full flex items-center justify-center">1</span>
+  </button>
+
+  <div id="chat-panel" class="chat-panel hidden bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden print:hidden" role="dialog" aria-label="Assistant MN SERVICE TECH">
+    <div class="bg-gradient-to-r from-blue-900 to-blue-700 text-white px-4 py-3.5 flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-amber-500 flex items-center justify-center text-2xl flex-shrink-0" aria-hidden="true">🤖</div>
+      <div class="min-w-0 flex-1">
+        <p class="font-black text-sm leading-tight">Assistant MN</p>
+        <p class="text-blue-200 text-[11px] flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> En ligne — réponse immédiate</p>
+      </div>
+      <button onclick="App.closeChatbot()" aria-label="Fermer l'assistant" class="text-white/70 hover:text-white text-2xl leading-none px-1">&times;</button>
+    </div>
+    <div id="chat-messages" class="chat-messages bg-slate-50 h-72 sm:h-80 overflow-y-auto p-3.5 space-y-2.5"></div>
+    <div id="chat-quick-replies" class="flex gap-2 overflow-x-auto px-3 pt-2.5 bg-white"></div>
+    <form onsubmit="App.handleChatSubmit(event)" class="flex items-center gap-2 p-3 bg-white border-t border-slate-100">
+      <input type="text" id="chat-input" autocomplete="off" placeholder="Écrivez votre question… (ex : suivi MN-2026-1001)" aria-label="Votre message à l'assistant" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600 text-sm">
+      <button type="submit" aria-label="Envoyer le message" class="w-11 h-11 flex-shrink-0 rounded-xl bg-blue-700 hover:bg-blue-800 text-white transition flex items-center justify-center active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+      </button>
+    </form>
+  </div>
+
   <div id="invoice-print-root" aria-hidden="true"></div>
 
 
